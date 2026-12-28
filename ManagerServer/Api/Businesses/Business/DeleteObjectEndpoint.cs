@@ -12,7 +12,15 @@ namespace ManagerServer.Api.Businesses.Business
         public override bool AuthorizedHandle()
         {
             var user = Context.GetManagerUser();
-            GetApplicationData().Businesses.Process(Business, Key, user.Username);
+            var businesses = GetApplicationData().Businesses;
+            var database = businesses.Get(Business);
+            lock (database)
+            {
+                var previous = ObjectMutation.Find<T>(database, Key);
+                if (previous == null) return true;
+                ObjectMutation.ValidatePeriod(database, previous, null);
+                businesses.Process(Business, Key, user.Username);
+            }
             return true;
         }
     }

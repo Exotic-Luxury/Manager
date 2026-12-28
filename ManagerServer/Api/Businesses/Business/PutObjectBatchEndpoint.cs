@@ -18,22 +18,37 @@ namespace ManagerServer.Api.Businesses.Business
                 throw new BadRequestException($"Request body is missing a '{nameof(Values)}' property containing the {typeof(T).Name} batch to update.");
             }            
 
-            var actions = new List<ApplicationData.Action>();
-            foreach (var e in Values)
-            {
-                if (e.Value == null)
-                {
-                    actions.Add(new ApplicationData.DeleteAction(e.Key));
-                }
-                else
-                {
-                    e.Value.Key = e.Key;
-                    actions.Add(new ApplicationData.CreateOrUpdateAction(e.Value));
-                }
-            }
+            if (Values.Select(x => x.Key).Distinct().Count() != Values.Length)
+                throw new BadRequestException("A batch cannot contain duplicate object keys.");
 
-            var user = Context.GetManagerUser();
-            GetApplicationData().Businesses.Process(Business, actions.ToArray(), user.Username);
+            var businesses = GetApplicationData().Businesses;
+            var database = businesses.Get(Business);
+            lock (database)
+            {
+                var actions = new List<ApplicationData.Action>();
+                foreach (var e in Values)
+                {
+                    var previous = ObjectMutation.Find<T>(database, e.Key);
+                    if (e.Value == null)
+                    {
+                        var permissionNamespace = GetPermissionNamespace();
+                        if (permissionNamespace != null && !UserPermissions.CanDelete(permissionNamespace))
+                            throw new ForbiddenException("The user lacks permission to delete objects in this batch.");
+                        if (previous == null) continue;
+                        ObjectMutation.ValidatePeriod(database, previous, null);
+                        actions.Add(new ApplicationData.DeleteAction(e.Key));
+                    }
+                    else
+                    {
+                        if (previous == null) throw new BadRequestException($"No {typeof(T).Name} exists with the supplied key.");
+                        e.Value.Key = e.Key;
+                        ObjectMutation.ValidatePeriod(database, previous, e.Value);
+                        actions.Add(new ApplicationData.CreateOrUpdateAction(e.Value));
+                    }
+                }
+                var user = Context.GetManagerUser();
+                businesses.Process(Business, actions.ToArray(), user.Username);
+            }
             return true;
         }
     }

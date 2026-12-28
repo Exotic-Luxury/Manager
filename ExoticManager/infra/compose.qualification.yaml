@@ -1,0 +1,41 @@
+# Only for the controlled HTTPS receiver reached through the Docker host gateway.
+x-receiver: &receiver
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  volumes:
+    - ${STAGING_TLS_DIR:?}/ca.crt:/etc/exotic/qualification-ca.crt:ro
+  environment:
+    WEBHOOK_CA_BUNDLE: /etc/exotic/qualification-ca.crt
+services:
+  web1:
+    <<: *receiver
+    environment:
+      WEBHOOK_CA_BUNDLE: /etc/exotic/qualification-ca.crt
+      OPERATIONAL_EMAIL_FROM: sender@example.test
+  web2:
+    <<: *receiver
+    environment:
+      WEBHOOK_CA_BUNDLE: /etc/exotic/qualification-ca.crt
+      OPERATIONAL_EMAIL_FROM: sender@example.test
+  worker:
+    <<: *receiver
+  email_worker:
+    environment:
+      SMTP_HOST: mail_capture
+      SMTP_PORT: 2525
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      SMTP_USE_TLS: "0"
+      OPERATIONAL_EMAIL_FROM: sender@example.test
+    depends_on:
+      mail_capture:
+        condition: service_started
+  mail_capture:
+    image: python:3.13-slim
+    networks: [backend]
+    command: ["python", "/smtp_capture.py"]
+    volumes:
+      - ../scripts/qualification/smtp_capture.py:/smtp_capture.py:ro
+      - mail_capture_data:/capture
+volumes:
+  mail_capture_data:

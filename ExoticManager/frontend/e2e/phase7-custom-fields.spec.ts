@@ -1,0 +1,26 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect,test } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
+
+test('campos personalizados documentales y por línea',async({page})=>{
+ test.setTimeout(120000);test.skip(!process.env.E2E_FIELDS_USER||!process.env.E2E_FIELDS_PASSWORD,'Requiere empresa sintética.')
+ await page.goto('/');await page.getByLabel('Usuario',{exact:true}).fill(process.env.E2E_FIELDS_USER!);await page.getByLabel('Contraseña',{exact:true}).fill(process.env.E2E_FIELDS_PASSWORD!);await page.getByRole('button',{name:'Ingresar',exact:true}).click()
+ const guide=page.locator('dialog.guide-dialog[open]'),company=page.getByRole('link',{name:/ExoticManager · Campos fase 7/});await expect(guide.or(company).first()).toBeVisible();if(await guide.isVisible())await guide.getByRole('button',{name:'Omitir guía'}).click();await company.click()
+ const business=page.url().match(/businesses\/([^/]+)/)?.[1],csrf=(await page.context().cookies()).find(cookie=>cookie.name==='csrftoken')?.value;if(!business||!csrf)throw new Error('Empresa no disponible')
+ const prefix='/api/v1/businesses/'+business+'/',headers={'X-CSRFToken':csrf,Origin:new URL(page.url()).origin}
+ const create=async(resource:string,data:Record<string,unknown>)=>{const r=await page.request.post(prefix+resource+'/',{headers,data});expect(r.status(),await r.text()).toBe(201);return r.json()}
+ const get=async(path:string)=>{const r=await page.request.get(prefix+path);expect(r.status(),await r.text()).toBe(200);return r.json()}
+ const suffix=crypto.randomUUID().slice(0,8),name='Contrato '+suffix,lineField='Serie '+suffix,reference='F-CAMPO-'+suffix
+ const asset=await create('ledger/account_groups',{code:'A'+suffix,name:'Activo',kind:'asset'}),income=await create('ledger/account_groups',{code:'I'+suffix,name:'Ingresos',kind:'income'}),ar=await create('ledger/accounts',{code:'AR'+suffix,name:'Clientes',group_id:asset.id,role:'receivable'}),revenue=await create('ledger/accounts',{code:'I'+suffix,name:'Servicios',group_id:income.id}),customer=await create('customers',{code:'C'+suffix,name:'Cliente campos',control_account_id:ar.id}),currency=(await get('currencies/')).results.find((row:{is_base:boolean})=>row.is_base)
+ const periods=(await get('ledger/periods/?page_size=100')).results;if(!periods.some((row:{start_date:string;end_date:string})=>row.start_date<='2026-12-19'&&row.end_date>='2026-12-19'))await create('ledger/periods',{name:'Diciembre',start_date:'2026-12-01',end_date:'2026-12-31'})
+ await create('custom_fields/definitions',{name,code:'contrato_'+suffix,resource:'sales_invoices',field_type:'text',display_on_view:true,show_at_top:true});await create('custom_fields/definitions',{name:lineField,code:'serie_'+suffix,resource:'sales_invoice_lines',field_type:'text',display_on_view:true})
+ const invoice=await create('sales_invoices',{reference,document_date:'2026-12-19',party_id:customer.id,currency_id:currency.id,lines:[{account_id:revenue.id,description:'Servicio',quantity:'1',unit_price:'100'}]})
+ await page.goto(`/businesses/${business}/sales_invoices/${invoice.id}`)
+ await page.getByRole('textbox',{name,exact:true}).fill('CONTRATO-'+suffix);await page.getByRole('button',{name:'Guardar campos',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Campos guardados'})).toBeVisible()
+ await page.getByLabel('Línea del documento').selectOption(invoice.lines[0].id)
+ const lineForm=page.locator('form').filter({has:page.getByRole('heading',{name:'Campos de la línea'})});await lineForm.getByRole('textbox',{name:lineField,exact:true}).fill('SERIE-'+suffix);await lineForm.getByRole('button',{name:'Guardar campos'}).click();await expect(lineForm.getByRole('status')).toContainText('Campos guardados')
+ await page.getByRole('link',{name:'Editar',exact:true}).click();await page.getByLabel('Precio unitario 1',{exact:true}).fill('110');await page.getByRole('button',{name:'Guardar borrador'}).click();await expect(page.getByRole('heading',{name:reference,exact:true})).toBeVisible()
+ const changed=await get('sales_invoices/'+invoice.id+'/'),values=await get(`custom_fields/document_values/sales_invoices/${invoice.id}/`);expect(values.lines[0].values.some((row:{name:string;value:string})=>row.name===lineField&&row.value==='SERIE-'+suffix)).toBe(true)
+ page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Contabilizar',exact:true}).click();await expect(page.getByRole('textbox',{name,exact:true})).toBeVisible();await page.getByRole('textbox',{name,exact:true}).fill('ACTUALIZADO-'+suffix);await page.getByRole('button',{name:'Guardar campos',exact:true}).first().click();await expect(page.locator('.printable-document').getByText('ACTUALIZADO-'+suffix,{exact:true})).toBeVisible();expect((await get('sales_invoices/'+invoice.id+'/')).version).toBe(changed.version+1)
+ const pdf=await page.request.get(prefix+`document_pdf/sales_invoices/${invoice.id}/`);expect(pdf.status()).toBe(200);await writeFile('../var/phase7-custom-fields-document.pdf',await pdf.body());await page.setViewportSize({width:320,height:800});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()).violations).toEqual([])
+})

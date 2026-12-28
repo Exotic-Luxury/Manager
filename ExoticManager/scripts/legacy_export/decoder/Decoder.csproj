@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ManagerBin Condition="'$(ManagerBin)' == ''">$(MSBuildThisFileDirectory)../../../../ManagerServer/bin/Debug/net10.0</ManagerBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="ManagerServer"><HintPath>$(ManagerBin)/ManagerServer.dll</HintPath></Reference>
+    <Reference Include="protobuf-net"><HintPath>$(ManagerBin)/protobuf-net.dll</HintPath></Reference>
+    <Reference Include="protobuf-net.Core"><HintPath>$(ManagerBin)/protobuf-net.Core.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(ManagerBin)/Newtonsoft.Json.dll</HintPath></Reference>
+    <None Include="$(ManagerBin)/*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

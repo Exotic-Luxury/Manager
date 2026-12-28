@@ -753,80 +753,13 @@ function postContentAndReturnDecimal(owner, url, setterFunction) {
                 }
             }
 
-            var lockDate = ApplicationData.Businesses.Get(Business).Single<ManagerServer.Model.LockDate>();
-            if (lockDate.GetLockDate().HasValue)
+            var formDatabase = ApplicationData.Businesses.Get(Business);
+            var periodError = AccountingPeriodValidation.GetError(formDatabase, formDatabase.SingleOrDefault<T>(Key), o);
+            if (periodError != null)
             {
-                if (o is Transaction newTransaction)
-                {
-                    var newTransactions = (newTransaction.CreateGeneralLedgerTransactions(ApplicationData.Businesses.Get(Business)) ?? []).Where(x => x.Date <= lockDate.GetLockDate().Value).Select(x => x.GetHashCode2()).ToList();
-
-                    if (Key.HasValue)
-                    {
-                        var o2 = ApplicationData.Businesses.Get(Business).SingleOrDefault<T>(Key);
-                        if (o2 is Transaction oldTransaction)
-                        {
-                            foreach (var e in oldTransaction.GetGeneralLedgerTransactions(ApplicationData.Businesses.Get(Business)).Where(x => x.Date <= lockDate.GetLockDate().Value).Select(x => x.GetHashCode2()))
-                            {
-                                if (newTransactions.Contains(e))
-                                {
-                                    newTransactions.Remove(e);
-                                }
-                                else
-                                {
-                                    newTransactions.Add(-1);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-
-                    if (newTransactions.Any())
-                    {
-                        Response.StatusCode = 400;
-                        await Response.WriteAsync("No transaction dated before lock date (" + lockDate.GetLockDate().Value.ToLocalShortDisplayString() + @") can be created or updated.");
-                        return;
-                    }
-                }
-                if (o is ExchangeRate newExchangeRate)
-                {
-                    var oldExchangeRate = ApplicationData.Businesses.Get(Business).SingleOrDefault<T>(Key) as ManagerServer.Model.ExchangeRate;
-                    if (oldExchangeRate != null)
-                    {
-                        if (oldExchangeRate.Date <= lockDate.GetLockDate().Value)
-                        {
-                            Response.StatusCode = 400;
-                            await Response.WriteAsync("No exchange rate dated before lock date (" + lockDate.GetLockDate().Value.ToLocalShortDisplayString() + @") can be created or updated.");
-                            return;
-                        }
-                    }
-
-                    if (newExchangeRate.Date <= lockDate.GetLockDate().Value)
-                    {
-                        Response.StatusCode = 400;
-                        await Response.WriteAsync("No exchange rate dated before lock date (" + lockDate.GetLockDate().Value.ToLocalShortDisplayString() + @") can be created or updated.");
-                        return;
-                    }
-                }
-                if (o is InventoryUnitCost newInventoryUnitCost)
-                {
-                    var oldInventoryUnitCost = ApplicationData.Businesses.Get(Business).SingleOrDefault<T>(Key) as ManagerServer.Model.InventoryUnitCost;
-                    if (oldInventoryUnitCost != null)
-                    {
-                        if (oldInventoryUnitCost.Date <= lockDate.GetLockDate().Value)
-                        {
-                            Response.StatusCode = 400;
-                            await Response.WriteAsync("No inventory unit cost dated before lock date (" + lockDate.GetLockDate().Value.ToLocalShortDisplayString() + @") can be created or updated.");
-                            return;
-                        }
-                    }
-
-                    if (newInventoryUnitCost.Date <= lockDate.GetLockDate().Value)
-                    {
-                        Response.StatusCode = 400;
-                        await Response.WriteAsync("No inventory unit cost dated before lock date (" + lockDate.GetLockDate().Value.ToLocalShortDisplayString() + @") can be created or updated.");
-                        return;
-                    }
-                }
+                Response.StatusCode = 400;
+                await Response.WriteAsync(periodError);
+                return;
             }
 
             if (o.Key != ManagerServer.Model.Object.GetGuidByType(typeof(T))) // Form defaults ignored

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "records": [
+    {
+      "source_object_id": "01a28f53-885d-77bd-b861-d44432ba831a",
+      "source_type": "customer",
+      "code": "C-001",
+      "name": "Cliente piloto"
+    },
+    {
+      "source_object_id": "01a28f53-888a-7aea-adfa-68c54b7fe059",
+      "source_type": "supplier",
+      "code": "P-001",
+      "name": "Proveedor piloto"
+    },
+    {
+      "source_object_id": "01a28f53-8890-7188-af74-bbac2422b39f",
+      "source_type": "inventory_item",
+      "item_code": "INV-001",
+      "name": "Producto piloto"
+    },
+    {
+      "source_object_id": "01a28f53-889a-7115-acb2-2800f4751a80",
+      "source_type": "non_inventory_item",
+      "code": "S-001",
+      "name": "Servicio piloto"
+    },
+    {
+      "source_object_id": "01a28f53-88a4-700e-bdb9-c8897e44e877",
+      "source_type": "purchase_order",
+      "reference": "PO-001",
+      "name": ""
+    },
+    {
+      "source_object_id": "01a28f53-88b3-7d6d-80a1-8f708331b5da",
+      "source_type": "sales_order",
+      "reference": "SO-001",
+      "name": ""
+    },
+    {
+      "source_object_id": "01a28f53-88c3-7481-8b5a-eaf3ffbdc853",
+      "source_type": "sales_invoice",
+      "reference": "FV-001",
+      "name": ""
+    },
+    {
+      "source_object_id": "01a28f53-88f3-7553-8c65-3e6e3e8c72de",
+      "source_type": "purchase_invoice",
+      "reference": "FC-001",
+      "name": ""
+    }
+  ]
+}

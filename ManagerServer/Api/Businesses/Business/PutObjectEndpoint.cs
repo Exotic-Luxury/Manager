@@ -10,6 +10,7 @@ namespace ManagerServer.Api.Businesses.Business
     {
         public Guid Key { get; set; }
         public T Value { get; set; }
+        public long? ExpectedTimestamp { get; set; }
 
         public override bool AuthorizedHandle()
         {
@@ -19,7 +20,17 @@ namespace ManagerServer.Api.Businesses.Business
             }
             Value.Key = Key;
             var user = Context.GetManagerUser();
-            GetApplicationData().Businesses.Process(Business, Value, user.Username);
+            var businesses = GetApplicationData().Businesses;
+            var database = businesses.Get(Business);
+            lock (database)
+            {
+                var previous = ObjectMutation.Find<T>(database, Key);
+                if (previous == null) throw new BadRequestException($"No {typeof(T).Name} exists with the supplied key.");
+                if (ExpectedTimestamp.HasValue && previous.Timestamp != ExpectedTimestamp.Value)
+                    throw new BadRequestException("The object was modified by another operation. Reload it before saving.");
+                ObjectMutation.ValidatePeriod(database, previous, Value);
+                businesses.Process(Business, Value, user.Username);
+            }
             return true;
         }
     }

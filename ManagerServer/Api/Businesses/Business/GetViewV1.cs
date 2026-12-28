@@ -12,7 +12,7 @@ namespace ManagerServer.Api.Businesses.Business
             if (Handler != null)
             {
                 var handler = typeof(Program).Assembly.GetType(Handler);
-                if (handler != null)
+                if (handler != null && !handler.IsAbstract && typeof(IView).IsAssignableFrom(handler))
                 {
                     var endpoint = Activator.CreateInstance(handler);
                     if (endpoint is IView viewEndpoint)
@@ -39,7 +39,7 @@ namespace ManagerServer.Api.Businesses.Business
             {
                 var endpoint = (ViewEndpoint<TransactionView>)Activator.CreateInstance(transactionEndpointType);
                 CopyTo(endpoint);
-                var tv = endpoint.AuthorizedHandle();
+                var tv = endpoint.AuthenticatedHandle();
                 return ViewMapper.From(tv);
             }
 

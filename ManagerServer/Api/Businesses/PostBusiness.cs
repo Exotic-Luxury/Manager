@@ -1,6 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
+using ManagerServer.Authentication;
+using ManagerServer.Endpoints;
+using ManagerServer.Model;
 
 namespace ManagerServer.Api.Businesses
 {
@@ -11,6 +12,8 @@ namespace ManagerServer.Api.Businesses
 
         public override bool AuthenticatedHandle()
         {
+            if (!Edition.IsDesktop && Context.GetManagerUser().Type != UserType.Administrator)
+                throw new ForbiddenException("Only administrators can create businesses.");
             GetApplicationData().Businesses.CreateAsync(Name).GetAwaiter().GetResult();
             return true;
         }

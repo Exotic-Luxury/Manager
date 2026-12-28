@@ -1,0 +1,63 @@
+import AxeBuilder from '@axe-core/playwright'
+import {expect,test} from '@playwright/test'
+
+test('apertura de inventario con valor y almacenes',async({page})=>{
+  test.setTimeout(120000)
+  test.skip(!process.env.E2E_OPENING_USER||!process.env.E2E_OPENING_PASSWORD,'Requiere empresa de ensayo')
+  await page.goto('/')
+  await page.getByLabel('Usuario',{exact:true}).fill(process.env.E2E_OPENING_USER!)
+  await page.getByLabel('Contraseña',{exact:true}).fill(process.env.E2E_OPENING_PASSWORD!)
+  await page.getByRole('button',{name:'Ingresar',exact:true}).click()
+  const company=page.getByRole('link',{name:/ExoticManager · Apertura fase 8/}),guide=page.locator('dialog.guide-dialog[open]')
+  await expect(company).toBeVisible()
+  await guide.waitFor({state:'visible',timeout:5000}).catch(()=>undefined)
+  if(await guide.isVisible())await guide.getByRole('button',{name:'Omitir guía'}).click()
+  await company.click()
+  const business=page.url().match(/businesses\/([^/]+)/)?.[1],csrf=(await page.context().cookies()).find(c=>c.name==='csrftoken')?.value
+  if(!business||!csrf)throw new Error('Empresa de prueba no disponible')
+  const prefix='/api/v1/businesses/'+business+'/',ui='/businesses/'+business+'/'
+  const headers={'X-CSRFToken':csrf,Origin:new URL(page.url()).origin}
+  const create=async(resource:string,data:Record<string,unknown>)=>{const r=await page.request.post(prefix+resource+'/',{headers,data});expect(r.status(),await r.text()).toBe(201);return r.json()}
+  const get=async(path:string)=>{const r=await page.request.get(prefix+path);expect(r.status(),await r.text()).toBe(200);return r.json()}
+  const token=crypto.randomUUID().slice(0,8),asset=await create('ledger/account_groups',{code:'A'+token,name:'Activo',kind:'asset'}),equity=await create('ledger/account_groups',{code:'Q'+token,name:'Patrimonio',kind:'equity'})
+  const inventory=await create('ledger/accounts',{code:'INV'+token,name:'Inventario',group_id:asset.id,role:'inventory'}),capital=await create('ledger/accounts',{code:'CAP'+token,name:'Capital',group_id:equity.id})
+  const item=await create('inventory_items',{item_code:'INI-'+token,name:'Inventario inicial',inventory_account_id:inventory.id})
+  const warehouse=await create('inventory_locations',{code:'A'+token,name:'Principal'}),second=await create('inventory_locations',{code:'B'+token,name:'Secundario'})
+  const currency=(await get('currencies/')).results.find((r:{is_base:boolean})=>r.is_base)
+  if(!(await get('ledger/periods/?page_size=100')).results.some((r:{start_date:string;end_date:string})=>r.start_date<='2026-12-19'&&r.end_date>='2026-12-19'))await create('ledger/periods',{name:'Diciembre',start_date:'2026-12-01',end_date:'2026-12-31'})
+  await page.goto(ui+'opening_balances/new')
+  await page.getByLabel('Fecha contable',{exact:true}).fill('2026-12-19')
+  await page.getByLabel('Descripción',{exact:true}).fill('Apertura '+token)
+  await page.getByRole('button',{name:'Agregar producto',exact:true}).click()
+  await page.getByRole('combobox',{name:'Producto inicial 1',exact:true}).selectOption(item.id)
+  await page.getByLabel('Valor base inicial 1',{exact:true}).fill('100')
+  await page.getByRole('button',{name:'Agregar almacén',exact:true}).click()
+  await page.getByRole('combobox',{name:'Almacén inicial 1.1',exact:true}).selectOption(warehouse.id)
+  await page.getByLabel('Cantidad física 1.1',{exact:true}).fill('8')
+  await page.getByRole('button',{name:'Agregar almacén',exact:true}).click()
+  await page.getByRole('combobox',{name:'Almacén inicial 1.2',exact:true}).selectOption(second.id)
+  await page.getByLabel('Cantidad física 1.2',{exact:true}).fill('2')
+  await page.getByRole('combobox',{name:'Cuenta 1',exact:true}).selectOption(inventory.id)
+  await page.getByRole('combobox',{name:'Moneda 1',exact:true}).selectOption(currency.id)
+  await page.getByLabel('Débito 1',{exact:true}).fill('100')
+  await page.getByRole('combobox',{name:'Cuenta 2',exact:true}).selectOption(capital.id)
+  await page.getByRole('combobox',{name:'Moneda 2',exact:true}).selectOption(currency.id)
+  await page.getByLabel('Crédito 2',{exact:true}).fill('100')
+  page.once('dialog',d=>d.accept())
+  await page.getByRole('button',{name:'Contabilizar saldo inicial',exact:true}).click()
+  await expect(page.getByText('Apertura '+token,{exact:true})).toBeVisible()
+  const opening=(await get('opening_balances/')).results[0]
+  expect(Number(opening.inventory[0].owned_quantity)).toBe(10)
+  expect(Number(opening.inventory[0].value_base)).toBe(100)
+  const history=(await get('inventory_items/'+item.id+'/cost_movements/')).results[0]
+  expect(history.resource).toBe('opening_balances')
+  expect(Number(history.balance_value_base)).toBe(100)
+  await page.goto(ui+'opening_balances/'+opening.id)
+  await expect(page.getByRole('heading',{name:'Existencias iniciales'})).toBeVisible()
+  const scan=async()=>expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()).violations).toEqual([])
+  await scan()
+  await page.setViewportSize({width:320,height:800})
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(321)
+  await scan()
+  await page.screenshot({path:'../var/phase8-opening-browser.png'})
+})

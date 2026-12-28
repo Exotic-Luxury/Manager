@@ -24,12 +24,20 @@ namespace ManagerServer.Api.Businesses.Business
         {
             var business = ApplicationData.Instance.Businesses.Get(Business);
             var output = business.OfType<T>();
-            if (Keys != null && Keys.Length > 0) output.Where(x => Keys.Contains(x.Key)).ToArray();
-            if (Skip.HasValue) output = output.Skip(Skip.Value).ToArray();
-            output = output.Take(PageSize ?? 50).ToArray();
+            if (Keys != null && Keys.Length > 0)
+            {
+                var keys = Keys.ToHashSet();
+                output = output.Where(x => keys.Contains(x.Key)).ToArray();
+            }
             output = Filter(output);
+            var totalRecords = output.Length;
+            var page = output.Skip(Skip ?? 0).Take(PageSize ?? 50);
+            var permissionNamespace = GetPermissionNamespace();
+            var canCreate = permissionNamespace == null || UserPermissions.CanCreate(permissionNamespace);
+            var canUpdate = permissionNamespace == null || UserPermissions.CanUpdate(permissionNamespace);
+            var canDelete = permissionNamespace == null || UserPermissions.CanDelete(permissionNamespace);
 
-            var items = output
+            var items = page
                 .Select(obj => new Item<T>(
                     Key: obj.Key,
                     Value: obj,
@@ -37,20 +45,26 @@ namespace ManagerServer.Api.Businesses.Business
                     {
                         ["self"] = new Link(new TGet { Business = Business, Key = obj.Key }.ToUrl()),
                     },
-                    Actions: new Dictionary<string, Link>
-                    {
-                        ["edit"]   = Hyperlinks.ForAction<TPut>(),
-                        ["delete"] = Hyperlinks.ForAction<TDelete>(),
-                    }))
+                    Actions: ObjectActions(canUpdate, canDelete)))
                 .ToArray();
 
             var links = Hyperlinks.ForCurrentDocument(this);
-            var actions = new Dictionary<string, Link>
+            var actions = new Dictionary<string, Link>();
+            if (canCreate)
             {
-                ["create"] = Hyperlinks.ForAction<TPost>(),
-            };
+                actions["create"] = Hyperlinks.ForAction<TPost>();
+                if (business.Exists<T>()) links["defaults"] = new Link(new TGet { Business = Business, Key = Model.Object.GetGuidByType(typeof(T)) }.ToUrl());
+            }
 
-            return new BusinessObjectsResource<T>(Links: links, Actions: actions, Items: items);
+            return new BusinessObjectsResource<T>(Links: links, Actions: actions, Items: items, TotalRecords: totalRecords);
+        }
+
+        private static Dictionary<string, Link> ObjectActions(bool canUpdate, bool canDelete)
+        {
+            var actions = new Dictionary<string, Link>();
+            if (canUpdate) actions["edit"] = Hyperlinks.ForAction<TPut>();
+            if (canDelete) actions["delete"] = Hyperlinks.ForAction<TDelete>();
+            return actions;
         }
 
         public virtual T[] Filter(T[] objects)

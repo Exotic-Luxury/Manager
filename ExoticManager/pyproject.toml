@@ -1,0 +1,56 @@
+[project]
+name = "exoticmanager"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=6.1,<6.2",
+    "djangorestframework>=3.16",
+    "psycopg[binary,pool]>=3.2",
+    "django-vite>=3.1",
+    "channels[daphne]>=4.3",
+    "channels-redis>=4.2",
+    "drf-spectacular>=0.28",
+    "httpx>=0.28",
+    "cryptography>=45",
+    "prometheus-client>=0.22,<1",
+    "reportlab>=4.4,<5",
+]
+
+[dependency-groups]
+dev = [
+    "django-stubs[compatible-mypy]>=5.2",
+    "djangorestframework-stubs>=3.16",
+    "pytest>=8",
+    "pytest-django>=4.11",
+    "pytest-asyncio>=1",
+    "ruff>=0.11",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 110
+extend-exclude = ["**/migrations/**"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+exclude = ["migrations", "scripts/legacy_export"]
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

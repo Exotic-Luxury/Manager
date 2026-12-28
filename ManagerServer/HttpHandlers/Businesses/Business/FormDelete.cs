@@ -46,26 +46,12 @@ namespace ManagerServer.HttpHandlers.Businesses.Business
                 return Response.WriteAsync("You don't have a permission to delete this object.");
             }
 
-            var lockDate = ApplicationData.Businesses.Get(Business).Single<ManagerServer.Model.LockDate>();
-            if (lockDate.GetLockDate().HasValue)
+            var database = ApplicationData.Businesses.Get(Business);
+            var periodError = AccountingPeriodValidation.GetError(database, database.SingleOrDefault(Key), null);
+            if (periodError != null)
             {
-                var o = ApplicationData.Businesses.Get(Business).SingleOrDefault(Key);
-                if (o is ManagerServer.Model.Transaction transaction)
-                {
-                    if (transaction.GetGeneralLedgerTransactions(ApplicationData.Businesses.Get(Business)).Any(x => x.Date <= lockDate.GetLockDate().Value))
-                    {
-                        Response.StatusCode = 409; // 409 Conflict
-                        return Response.WriteAsync("No transaction dated before lock date (" + lockDate.GetLockDate().Value.ToLocalShortDisplayString() + @") can be deleted.");
-                    }
-                }
-                if (o is ManagerServer.Model.ExchangeRate exchangeRate)
-                {
-                    if (exchangeRate.Date <= lockDate.GetLockDate().Value)
-                    {
-                        Response.StatusCode = 409; // 409 Conflict
-                        return Response.WriteAsync("No exchange rate dated before lock date (" + lockDate.GetLockDate().Value.ToLocalShortDisplayString() + @") can be deleted.");
-                    }
-                }
+                Response.StatusCode = 409;
+                return Response.WriteAsync(periodError);
             }
 
             ApplicationData.Businesses.Process(Business, Key, GetUserName());

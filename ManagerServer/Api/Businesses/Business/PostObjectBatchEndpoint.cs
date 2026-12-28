@@ -13,13 +13,19 @@ namespace ManagerServer.Api.Businesses.Business
 
         public override Guid[] AuthorizedHandle()
         {
-            if (Values == null)
+            if (Values == null || Values.Any(x => x == null))
             {
                 throw new BadRequestException($"Request body is missing a '{nameof(Values)}' property containing the {typeof(T).Name} batch to create.");
             }
             foreach (var e in Values) e.Key = Guid.CreateVersion7();
             var user = Context.GetManagerUser();
-            GetApplicationData().Businesses.Process(Business, Values, user.Username);
+            var businesses = GetApplicationData().Businesses;
+            var database = businesses.Get(Business);
+            lock (database)
+            {
+                foreach (var value in Values) ObjectMutation.ValidatePeriod(database, null, value);
+                businesses.Process(Business, Values, user.Username);
+            }
             return Values.Select(x => x.Key).ToArray();
         }
     }

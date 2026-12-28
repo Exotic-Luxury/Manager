@@ -18,7 +18,13 @@ namespace ManagerServer.Api.Businesses.Business
             }
             Value.Key = Guid.CreateVersion7();
             var user = Context.GetManagerUser();
-            GetApplicationData().Businesses.Process(Business, Value, user.Username);
+            var businesses = GetApplicationData().Businesses;
+            var database = businesses.Get(Business);
+            lock (database)
+            {
+                ObjectMutation.ValidatePeriod(database, null, Value);
+                businesses.Process(Business, Value, user.Username);
+            }
             return Value.Key;
         }
     }

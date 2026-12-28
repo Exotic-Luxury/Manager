@@ -1,0 +1,66 @@
+name: exoticmanager
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-exoticmanager}
+      POSTGRES_USER: ${POSTGRES_USER:-exoticmanager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-exoticmanager_local}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-56379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  backup_worker: &local_worker
+    profiles: [backups]
+    image: exoticmanager:local
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      args:
+        APP_UID: ${EXOTIC_UID:-1000}
+        APP_GID: ${EXOTIC_GID:-1000}
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.local
+      POSTGRES_DB: ${POSTGRES_DB:-exoticmanager}
+      POSTGRES_USER: ${POSTGRES_USER:-exoticmanager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-exoticmanager_local}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
+      BACKUP_ROOT: /app/backups
+      VITE_DEV: 0
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-1}
+      OPERATIONAL_EMAIL_FROM: ${OPERATIONAL_EMAIL_FROM:-no-reply@exoticmanager.local}
+    volumes:
+      - ../var/backups:/app/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["python", "manage.py", "process_backups"]
+    restart: unless-stopped
+  email_worker:
+    <<: *local_worker
+    profiles: [email]
+    command: ["python", "manage.py", "send_operational_email"]
+volumes:
+  postgres_data:

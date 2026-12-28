@@ -1,0 +1,35 @@
+{
+  "name": "manager-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0",
+    "npm": ">=9.5.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "typecheck": "nuxt typecheck",
+    "api:types": "node scripts/generate-api-types.mjs",
+    "api:validate": "node scripts/validate-api.mjs",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "1.2.168",
+    "@nuxt/ui": "4.13.3",
+    "@pinia/nuxt": "0.11.3",
+    "lossless-json": "4.3.4",
+    "nuxt": "4.7.1",
+    "pinia": "3.0.4",
+    "tailwindcss": "4.3.5",
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "http-proxy-middleware": "4.2.2",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "vue-tsc": "3.4.3"
+  }
+}

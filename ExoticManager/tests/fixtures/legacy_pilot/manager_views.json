@@ -1,0 +1,41 @@
+[
+  {
+    "document_id": "01a29021-be96-741c-8e3d-2fdcd494b72e",
+    "type": "purchase_order",
+    "total": "238.00"
+  },
+  {
+    "document_id": "01a29021-bea2-7290-84e9-d61d34ea0962",
+    "type": "purchase_invoice",
+    "total": "119.00",
+    "outstanding": "59.00"
+  },
+  {
+    "document_id": "01a29021-beb7-7b1a-8ad7-04df8f7b6383",
+    "type": "sales_invoice",
+    "total": "357.00",
+    "outstanding": "157.00"
+  },
+  {
+    "document_id": "01a29021-bee4-756b-882a-a36ab6f33e10",
+    "type": "sales_invoice",
+    "total": "59.50",
+    "outstanding": "59.50"
+  },
+  {
+    "document_id": "01a29021-bee6-7049-9fbd-94ba8bb5054c",
+    "type": "sales_invoice",
+    "total": "11.90",
+    "outstanding": "11.90"
+  },
+  {
+    "document_id": "01a29021-beca-7b7d-bc65-8a5fdae88a73",
+    "type": "payment",
+    "total": "60.00"
+  },
+  {
+    "document_id": "01a29021-bed9-70c0-803a-cd22210be3bf",
+    "type": "receipt",
+    "total": "200.00"
+  }
+]
