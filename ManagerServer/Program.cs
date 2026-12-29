@@ -19,19 +19,17 @@ namespace ManagerServer
                 args[portIndex + 1] = $"http://*:{port}";
             }
 
-#if DEBUG
-            //Environment.SetEnvironmentVariable("MANAGER_BANNER", @"Payment overdue for <b>abc.manager.io</b>. Please <a href=""#"" target=""_blank""><b>click here</b></a> to complete your payment and avoid service interruption. If payment has already been made, you may safely dismiss this message.");
-#endif
-
             InheritedProtoMemberAttribute.AddInheritedMembersIn(ProtoBuf.Meta.RuntimeTypeModel.Default);
             ProtoBuf.Meta.RuntimeTypeModel.Default.MetadataTimeoutMilliseconds = 5000; // https://stackoverflow.com/questions/7372585/protobuf-net-exception-timeout-while-inspecting-metadata
 
-            var dir = System.IO.Path.Combine(Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "Manager.io");
+            string dir = Path.Combine(Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "Manager.io");
+
+            Console.WriteLine("Dir is:"+dir);
 
             Console.WriteLine("Manager Server [Version " + typeof(Program).Assembly.GetName().Version.ToString() + @"]");
             Console.WriteLine();
 
-            var managerServer = "ManagerServer.exe ";
+            string managerServer = "ManagerServer.exe ";
             if (Environment.OSVersion.Platform != PlatformID.Win32NT) managerServer = "ManagerServer ";
 
             Console.WriteLine("Syntax:");
