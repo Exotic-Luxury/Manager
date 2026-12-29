@@ -4,19 +4,27 @@ Sistema interno de gestión desarrollado con Django y React. El [estado de entre
 
 ## Ejecutar en local
 
-El entorno de desarrollo requiere Python 3.13 (también probado en 3.12), Node.js 24 LTS o versión compatible con Vite, [uv](https://docs.astral.sh/uv/getting-started/installation/) y Docker Compose.
+El [runbook de desarrollo](infra/RUNBOOK_DEV.md) detalla la preparación de la primera cuenta, el arranque con recarga en caliente, las pruebas, el diagnóstico y la parada. El entorno utiliza Python 3.13, Node.js 24 LTS o una versión compatible con el frontend, [uv](https://docs.astral.sh/uv/getting-started/installation/) y Docker Compose.
 
-Ejecutar los siguientes comandos desde `ExoticManager/`.
+Ejecutar los siguientes comandos desde `ExoticManager/`. Si ya existe `.venv`, se reutiliza. Para revisar cambios de dependencias antes de aplicarlos, usa `uv sync --locked --inexact --dry-run`. Los comandos con `--no-sync` ejecutan el entorno instalado sin sincronizarlo.
 
 ```bash
-docker compose -f infra/compose.yaml up -d --wait
-uv sync --locked
-uv run python manage.py migrate
+if [ ! -f .env ]; then
+  cp .env.example .env
+fi
+if [ -x .venv/bin/uv ] && ! command -v uv >/dev/null; then
+  export PATH="$PWD/.venv/bin:$PATH"
+fi
+docker compose --env-file .env -f infra/compose.yaml up -d --wait postgres redis
+if [ ! -e .venv ] && [ ! -L .venv ]; then
+  uv sync --locked --inexact
+fi
+uv run --no-sync --env-file .env python manage.py migrate --noinput
 npm --prefix frontend ci
 npm --prefix frontend run build
-uv run python manage.py collectstatic --noinput
-uv run python manage.py createsuperuser
-VITE_DEV=0 uv run python manage.py runserver 127.0.0.1:8010
+uv run --no-sync --env-file .env python manage.py collectstatic --noinput
+uv run --no-sync --env-file .env python manage.py createsuperuser
+VITE_DEV=0 uv run --no-sync --env-file .env python manage.py runserver 127.0.0.1:8010
 ```
 
 Abrir [ExoticManager](http://127.0.0.1:8010/) o [Django Admin](http://127.0.0.1:8010/admin/). El superusuario puede crear empresas desde la aplicación, habilitar módulos y asignar membresías desde el administrador.
@@ -27,8 +35,8 @@ Para desarrollar React con HMR, ejecutar los siguientes procesos en terminales i
 
 ```bash
 npm --prefix frontend run dev
-VITE_DEV=1 uv run python manage.py runserver 127.0.0.1:8010
-uv run python manage.py dispatch_events
+VITE_DEV=1 uv run --no-sync --env-file .env python manage.py runserver 127.0.0.1:8010
+uv run --no-sync --env-file .env python manage.py dispatch_events
 ```
 
 El worker entrega los webhooks persistidos. Las suscripciones están limitadas a destinos declarados en `WEBHOOK_ALLOWED_HOSTS`. El entorno de producción exige HTTPS.
@@ -39,8 +47,9 @@ La muestra versionada contiene identificadores sintéticos creados mediante una 
 
 ```bash
 read -rsp 'Contraseña de demostración: ' EXOTIC_DEMO_PASSWORD
+echo
 export EXOTIC_DEMO_PASSWORD
-uv run python manage.py seed_reference_demo --snapshot tests/fixtures/reference_sample.json
+uv run --no-sync --env-file .env python manage.py seed_reference_demo --snapshot tests/fixtures/reference_sample.json
 ```
 
 Entrar con `exotic_demo` y la contraseña indicada. La cuenta se limita a la empresa piloto. El comando permite reejecutar el mismo conjunto de registros sin duplicar identificadores.
@@ -49,7 +58,7 @@ El ensayo completo requiere compilar primero el ManagerServer original con .NET 
 
 ```bash
 dotnet build ../ManagerServer/ManagerServer.csproj
-uv run python scripts/legacy_export/probe.py
+uv run --no-sync python scripts/legacy_export/probe.py
 ```
 
 El resultado local queda bajo `var/legacy_probe/` con el snapshot `pilot.manager`, manifiesto `pilot.json`, SHA-256, recuento de objetos y conciliación de una factura. La carga de referencia es el alcance exploratorio de fase 0, y el flujo histórico de fase 5 se documenta al final de este archivo.
@@ -72,18 +81,18 @@ El prefijo común es `/api/v1/businesses/{business_id}/`. Para buscar un campo e
 ## Validar el proyecto
 
 ```bash
-uv run ruff check .
-uv run mypy apps config manage.py
-uv run python manage.py check
-uv run python manage.py makemigrations --check --dry-run
-uv run pytest -q
+uv run --no-sync --env-file .env ruff check apps config tests manage.py
+uv run --no-sync --env-file .env mypy apps config manage.py
+uv run --no-sync --env-file .env python manage.py check
+uv run --no-sync --env-file .env python manage.py makemigrations --check --dry-run
+DJANGO_SETTINGS_MODULE=config.settings.test uv run --no-sync --env-file .env pytest -q
 mkdir -p var
-uv run python manage.py spectacular --file var/openapi.yaml --validate --fail-on-warn
+uv run --no-sync --env-file .env python manage.py spectacular --file var/openapi.yaml --validate --fail-on-warn
 npm --prefix frontend run api:types
 npm --prefix frontend run build
 ```
 
-Pruebas de navegador con una instancia local ya iniciada y la empresa piloto cargada.
+Pruebas de navegador con una instancia local ya iniciada, la empresa piloto cargada, la guía inicial omitida o completada y `EXOTIC_DEMO_PASSWORD` exportada en la terminal de pruebas.
 
 ```bash
 cd frontend
@@ -122,8 +131,8 @@ Los importes decimales de las solicitudes contables se envían como cadenas y la
 La comprobación operativa de integridad es de solo lectura.
 
 ```bash
-uv run python manage.py verify_ledger
-uv run python manage.py verify_ledger --business-id UUID_DE_EMPRESA
+uv run --no-sync python manage.py verify_ledger
+uv run --no-sync python manage.py verify_ledger --business-id UUID_DE_EMPRESA
 ```
 
 El comando revisa movimientos confirmados y balanceados y su vínculo con los documentos de origen. Las pruebas de fase 2 incluyen violaciones directas de PostgreSQL, rollback después de generar movimientos, cierres concurrentes y reversos en otra fecha.
@@ -158,14 +167,14 @@ Un anticipo se registra mediante `advance_amount`. Su aplicación posterior indi
 ### Conciliación y pruebas
 
 ```bash
-uv run python manage.py verify_ledger
-uv run python manage.py verify_trade
+uv run --no-sync python manage.py verify_ledger
+uv run --no-sync python manage.py verify_trade
 ```
 
 `verify_trade` concilia por cuenta contable las facturas, las asignaciones, los anticipos y los movimientos bancarios originados por pagos y recibos. Ambos comprobadores utilizan una transacción de lectura repetible. Para comparar los resultados de las operaciones sintéticas contra ManagerServer y la base aislada del navegador, con el binario local de ManagerServer compilado, ejecutar:
 
 ```bash
-uv run python scripts/legacy_export/trade_probe.py --exotic-fixture-db exoticmanager_phase3_e2e
+uv run --no-sync python scripts/legacy_export/trade_probe.py --exotic-fixture-db exoticmanager_phase3_e2e
 ```
 
 Consultar el [informe de verificación de la fase 3](VERIFICACION_FASE_3.md) para el estado de las pruebas, las conciliaciones y sus datos de origen.
@@ -194,9 +203,9 @@ Los informes tabulares admiten `export=csv` y una vista imprimible. Los saldos d
 La siguiente comprobación concilia los tres niveles financieros contra PostgreSQL.
 
 ```bash
-uv run python manage.py verify_ledger
-uv run python manage.py verify_trade
-uv run python manage.py verify_reports
+uv run --no-sync python manage.py verify_ledger
+uv run --no-sync python manage.py verify_trade
+uv run --no-sync python manage.py verify_reports
 ```
 
 `verify_reports` admite `--business-id`, `--date-from` y `--date-to`. Por defecto, la fecha de corte incluye el último movimiento contabilizado si este es posterior a la fecha actual.
@@ -244,8 +253,8 @@ Ejecute los siguientes comandos desde `ExoticManager/`.
 ```bash
 dotnet build ../ManagerServer/ManagerServer.csproj
 dotnet build scripts/legacy_export/decoder/Decoder.csproj
-uv run python scripts/legacy_export/pilot.py var/piloto_historico
-uv run python manage.py legacy_validate --source var/piloto_historico/bundle
+uv run --no-sync python scripts/legacy_export/pilot.py var/piloto_historico
+uv run --no-sync python manage.py legacy_validate --source var/piloto_historico/bundle
 ```
 
 El piloto crea datos sintéticos en una instancia aislada de ManagerServer. Incluye tres ejercicios, un saldo inicial, una factura en USD y su tasa histórica, compras, ventas, asignaciones de cartera, cierre contable, campos personalizados, permisos y archivos. También se conserva una muestra reproducible en `tests/fixtures/legacy_pilot/`. Los informes de referencia se generan en una restauración independiente y los originales quedan intactos.
@@ -255,22 +264,22 @@ El piloto crea datos sintéticos en una instancia aislada de ManagerServer. Incl
 Compile el lector con la misma versión del Manager que generó el respaldo. La versión de esquema validada en este ensayo es 419. Para esquemas anteriores, restaure y actualice una copia aislada con la versión compatible de Manager antes de la extracción. Establezca un UUID de origen persistente para esa empresa durante todas las ejecuciones.
 
 ```bash
-uv run python scripts/legacy_export/export.py /ruta/empresa.manager.tar \
+uv run --no-sync python scripts/legacy_export/export.py /ruta/empresa.manager.tar \
     var/empresa_migracion \
     --business-id <uuid-origen> --name "Empresa" --as-of 2026-12-19
 
-uv run python manage.py legacy_validate --source var/empresa_migracion
+uv run --no-sync python manage.py legacy_validate --source var/empresa_migracion
 
-uv run python manage.py legacy_import --source var/empresa_migracion \
+uv run --no-sync python manage.py legacy_import --source var/empresa_migracion \
     --business-id <uuid-destino-nuevo> --actor <superusuario> --dry-run
 
-uv run python manage.py legacy_import --source var/empresa_migracion \
+uv run --no-sync python manage.py legacy_import --source var/empresa_migracion \
     --business-id <uuid-destino-nuevo> --actor <superusuario>
 
-uv run python manage.py legacy_reconcile --business-id <uuid-destino-nuevo>
-uv run python manage.py verify_ledger --business-id <uuid-destino-nuevo>
-uv run python manage.py verify_trade --business-id <uuid-destino-nuevo>
-uv run python manage.py verify_reports --business-id <uuid-destino-nuevo>
+uv run --no-sync python manage.py legacy_reconcile --business-id <uuid-destino-nuevo>
+uv run --no-sync python manage.py verify_ledger --business-id <uuid-destino-nuevo>
+uv run --no-sync python manage.py verify_trade --business-id <uuid-destino-nuevo>
+uv run --no-sync python manage.py verify_reports --business-id <uuid-destino-nuevo>
 ```
 
 Para un archivo SQLite `.manager` con adjuntos externos, añada `--blobs /ruta/Blobs`. Si el código de moneda base falta en Manager, indique `--base-currency` con el código confirmado por contabilidad. `--as-of` especifica la fecha de referencia para la reconciliación, ampliada automáticamente hasta la última transacción existente.
@@ -284,11 +293,11 @@ La empresa permanece en estado `importing` hasta superar toda la conciliación y
 Con la aprobación contable y operativa registrada, Manager congelado, respaldo de PostgreSQL verificado y cierre de integraciones externas:
 
 ```bash
-uv run python manage.py legacy_activate --business-id <uuid-destino> \
+uv run --no-sync python manage.py legacy_activate --business-id <uuid-destino> \
     --actor <superusuario> --approval-reference <referencia-aprobacion>
 
 # Congelación de ExoticManager ante la necesidad de retorno
-uv run python manage.py legacy_freeze --business-id <uuid-destino> \
+uv run --no-sync python manage.py legacy_freeze --business-id <uuid-destino> \
     --actor <superusuario> --reason "Referencia interna del incidente"
 ```
 
@@ -322,11 +331,11 @@ Los listados aceptan `workflow=unconverted` para cotizaciones vigentes sin docum
 Los adjuntos se cargan desde el registro comercial, conservan su SHA-256 y solo se descargan si el usuario tiene acceso al módulo de adjuntos y al documento vinculado. Los soportes provenientes de la migración se preservan. Las nuevas cargas idénticas en el mismo documento se deduplican y se pueden retirar con `If-Match`.
 
 ```bash
-uv run python manage.py verify_ledger
-uv run python manage.py verify_trade
-uv run python manage.py verify_reports
-uv run python manage.py verify_attachments
-uv run python scripts/legacy_export/pilot.py var/pilot-p1 --commercial-p1
+uv run --no-sync python manage.py verify_ledger
+uv run --no-sync python manage.py verify_trade
+uv run --no-sync python manage.py verify_reports
+uv run --no-sync python manage.py verify_attachments
+uv run --no-sync python scripts/legacy_export/pilot.py var/pilot-p1 --commercial-p1
 ```
 
 El [informe de avance de la fase 7](VERIFICACION_FASE_7.md) describe la prueba de paridad de la empresa histórica, la revisión de usabilidad y el alcance restante.
@@ -349,8 +358,8 @@ Los documentos físicos requieren una referencia única dentro de cada empresa y
 El saldo consultado corresponde a unidades físicas. Las facturas de compra y venta registran cantidades propias y valor en el submayor de valoración. Al seleccionar un almacén de recepción o entrega simultánea, se contabiliza también el documento físico correspondiente en una única transacción. Las bajas combinan la salida física y el gasto de inventario mediante una transacción atómica. Se admiten el costo promedio móvil, FIFO con lotes trazables y el costo manual fechado con ajustes de valor explícitos. El ETL concilia compras, ventas, recepciones, entregas, bajas a gasto y traslados históricos compatibles con los tres métodos de valoración. Se conserva el bloqueo para movimientos y variantes pendientes de equivalencia.
 
 ```bash
-uv run python manage.py verify_stock
-uv run python manage.py verify_ledger
+uv run --no-sync python manage.py verify_stock
+uv run --no-sync python manage.py verify_ledger
 ```
 
 ## Fase 9 — Guía de inicio y adopción
@@ -383,9 +392,9 @@ En **Bajas de inventario** se crea y confirma el retiro de mercancía indicando 
 | `inventory_write_offs/{id}/confirm/`, `/reverse/` | Confirmación y reversión de cantidades y costo mediante `If-Match`. |
 
 ```bash
-uv run python manage.py verify_inventory_valuation
-uv run python manage.py verify_stock
-uv run python manage.py verify_ledger
+uv run --no-sync python manage.py verify_inventory_valuation
+uv run --no-sync python manage.py verify_stock
+uv run --no-sync python manage.py verify_ledger
 ```
 
 El [informe del incremento de valoración](VERIFICACION_FASE_7_VALORACION.md) documenta los controles y la comparación con los informes oficiales de ManagerServer.
@@ -408,9 +417,9 @@ En **Tesorería → Conciliaciones bancarias** se registra el saldo de un extrac
 Las creaciones de ambas apps admiten `Idempotency-Key`. La búsqueda global admite la referencia exacta. Los importes monetarios se transmiten como cadenas decimales y los eventos confirmados actualizan las consultas de bancos y conciliaciones.
 
 ```bash
-uv run python manage.py verify_treasury
-uv run python manage.py verify_ledger
-uv run python manage.py verify_reports
+uv run --no-sync python manage.py verify_treasury
+uv run --no-sync python manage.py verify_ledger
+uv run --no-sync python manage.py verify_reports
 ```
 
 El ETL reconstruye transferencias compatibles con las tasas contables del origen y extractos históricos conciliados a partir de la fecha de compensación efectiva de los movimientos. El exportador de Manager agrega `clear_date` a cada partida e informes oficiales específicos de tesorería. Los extractos con discrepancias, los movimientos ambiguos y las diferencias de conversión permanecen sujetos a resolución antes del corte. El [informe de tesorería](VERIFICACION_FASE_7_TESORERIA.md) describe la validación y los límites de migración.
@@ -432,9 +441,9 @@ La contabilización aplica el importe posible a la factura vinculada, conservand
 Las notas incluyen ajustes monetarios y devoluciones de mercancía referidas a una línea original de factura, con costo, cantidad física opcional y trazabilidad contable. El ETL reconstruye las notas compatibles y contrasta todas las partidas y el saldo documental oficial. Las diferencias por variantes históricas de inventario o asignación automática se conservan como incidencias de cobertura hasta su resolución.
 
 ```bash
-uv run python manage.py verify_notes
-uv run python manage.py verify_ledger
-uv run python manage.py verify_reports
+uv run --no-sync python manage.py verify_notes
+uv run --no-sync python manage.py verify_ledger
+uv run --no-sync python manage.py verify_reports
 ```
 
 Consultar el [informe de notas de crédito y débito](VERIFICACION_FASE_7_NOTAS.md).

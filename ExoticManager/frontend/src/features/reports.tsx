@@ -2,7 +2,7 @@ import { ArrowDownToLine, FloppyDisk, Printer, TrashBin } from '@gravity-ui/icon
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, businessApi, businessPath, formatDecimal, type Module, type Page } from '../shared/api'
+import { api, businessApi, businessPath, formatAmount, formatDate, formatDecimal, type Module, type Page } from '../shared/api'
 import type { components } from '../shared/generated'
 import { Empty, ErrorMessage, Loading, Pager } from '../shared/ui'
 import { RelationControl, display } from './catalogs'
@@ -223,29 +223,43 @@ export function DashboardPanel({business}:{business:string}){
   const data=query.data
   const hasEvolution=!!data?.evolution.some(row=>Number(row.income)!==0||Number(row.expenses)!==0)
   const max=Math.max(1,...(data?.evolution.map(row=>Math.max(Math.abs(Number(row.income)),Math.abs(Number(row.expenses))))??[]))
+  const step = 10 ** Math.floor(Math.log10(max / 4))
+  const tick = Math.ceil(max / (4 * step)) * step
+  const axis = new Intl.NumberFormat('es-CO', {notation:'compact', maximumFractionDigits:1})
   return <section className="dashboard-finance">
-    <div className="page-heading"><div><h2>Situación financiera</h2><p className="muted">Indicadores en moneda base al corte seleccionado.</p></div>
+    <div className="page-heading"><h2>Situación financiera</h2>
       <form className="inline-filter" onSubmit={e=>{e.preventDefault();setApplied(end)}}>{dateInput('Corte',end,setEnd,true)}<button className="button secondary">Consultar</button></form></div>
     {query.isPending?<Loading/>:query.isError?<ErrorMessage error={query.error}/>:data&&<>
       <div className="dashboard-kpis">
         {([{label:'Liquidez',value:data.liquidity,kind:'bank_balances'},{label:'Cuentas por cobrar',value:data.receivable,kind:'portfolio'},
           {label:'Cuentas por pagar',value:data.payable,kind:'portfolio'},{label:'Resultado del período',value:data.net_income,kind:'profit_and_loss'}] as const).map((item,index)=>
           <Link className="panel dashboard-kpi" key={item.label} to={reportPath(business,item.kind,{date_to:data.date_to, ...(index===2?{side:'payable'}:{})})}>
-            <span>{item.label}</span><strong>{numeric(item.value)} <small>{data.currency_code}</small></strong>
-            {index===1&&data.overdue_receivable!=null&&<span className="muted">Vencidas {numeric(data.overdue_receivable)}</span>}
-            {index===2&&data.overdue_payable!=null&&<span className="muted">Vencidas {numeric(data.overdue_payable)}</span>}
+            <span>{item.label}</span><strong>{formatAmount(item.value)} <small>{data.currency_code}</small></strong>
+            {index===1&&data.overdue_receivable!=null&&<span className="muted">Vencidas {formatAmount(data.overdue_receivable)}</span>}
+            {index===2&&data.overdue_payable!=null&&<span className="muted">Vencidas {formatAmount(data.overdue_payable)}</span>}
           </Link>)}
       </div>
       <div className="panel dashboard-chart">
-        <div className="report-paper-heading"><div><h3>Ingresos y gastos</h3><p className="muted">{data.date_from} a {data.date_to}</p></div>
+        <div className="report-paper-heading"><div><h3>Ingresos y gastos</h3><p className="muted">{data.date_from ? formatDate(data.date_from)+' – ' : 'Al '}{formatDate(data.date_to)} · {data.currency_code}</p></div>
           {hasEvolution&&<div className="chart-legend"><span className="legend-income"/> Ingresos <span className="legend-expense"/> Gastos</div>}</div>
-        {hasEvolution?<div className="chart-columns" role="img" aria-label="Evolución mensual de ingresos y gastos">
-          {data.evolution.map(row=><div className="chart-month" key={row.month} title={row.month+' · Ingresos '+numeric(row.income)+' · Gastos '+numeric(row.expenses)}>
-            <div className="chart-bars"><span className="chart-income" style={{height:Math.abs(Number(row.income))/max*100+'%'}}/><span className="chart-expense" style={{height:Math.abs(Number(row.expenses))/max*100+'%'}}/></div>
-            <span>{new Date(row.month+'T12:00:00').toLocaleDateString('es-CO',{month:'short'})}</span>
-          </div>)}
+        {hasEvolution?<div className="chart-columns" role="region" tabIndex={0} aria-label="Evolución mensual de ingresos y gastos">
+          <div className="chart-axis" aria-hidden="true">
+            {[4,3,2,1,0].map(value=><span key={value}>{axis.format(value*tick)}</span>)}
+          </div>
+          <div className="chart-months">
+            {data.evolution.map(row=>{
+              const description = formatDate(row.month)+' · Ingresos '+formatAmount(row.income)+' · Gastos '+formatAmount(row.expenses)
+              return <div className="chart-month" key={row.month} role="img" aria-label={description} title={description}>
+                <div className="chart-bars">
+                  <span className="chart-income" style={{height:Math.abs(Number(row.income))/(tick*4)*100+'%'}}/>
+                  <span className="chart-expense" style={{height:Math.abs(Number(row.expenses))/(tick*4)*100+'%'}}/>
+                </div>
+                <span>{new Date(row.month+'T12:00:00').toLocaleDateString('es-CO',{month:'short'}).slice(0,3)}</span>
+              </div>
+            })}
+          </div>
         </div>:<div className="chart-empty"><p>Sin ingresos ni gastos contabilizados en el período.</p><Link className="record-link" to={reportPath(business,'profit_and_loss',{date_to:data.date_to})}>Consultar estado de resultados</Link></div>}
-        {hasEvolution&&<div className="report-reconcile"><span>Ingresos <strong>{numeric(data.income)}</strong></span><span>Gastos <strong>{numeric(data.expenses)}</strong></span><span>Resultado <strong>{numeric(data.net_income)}</strong></span></div>}
+        {hasEvolution&&<div className="report-reconcile"><span>Ingresos <strong>{formatAmount(data.income)} {data.currency_code}</strong></span><span>Gastos <strong>{formatAmount(data.expenses)} {data.currency_code}</strong></span><span>Resultado <strong>{formatAmount(data.net_income)} {data.currency_code}</strong></span></div>}
       </div>
     </>}
   </section>

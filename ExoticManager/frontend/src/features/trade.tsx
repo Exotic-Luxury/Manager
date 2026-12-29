@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Magnifier, Plus, Printer, TrashBin } from '@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, businessApi, businessPath, formatDecimal, type Module, type Page } from '../shared/api'
+import { api, businessApi, businessPath, formatAmount, formatDate, formatDecimal, type Module, type Page } from '../shared/api'
 import type { components } from '../shared/generated'
 import { DetailDialog, Empty, ErrorMessage, Loading, Pager } from '../shared/ui'
 import { AttachmentPanel } from './attachments'
@@ -61,7 +61,7 @@ const label = (value: string) => ({ draft:'Borrador', issued:'Emitido', cancelle
   unpaid:'Pendiente de pago', partial:'Parcial', paid:'Pagado', billed:'Facturado', pending:'Pendiente de facturar' }[value] ?? value)
 
 function Status({ value }: { value: string }) {
-  return <span className={'status-tag ' + (['posted','issued','paid','billed'].includes(value) ? 'active' : value==='partial'?'partial':'')}>{label(value)}</span>
+  return <span className={'status-tag ' + (['posted','issued','paid','billed'].includes(value) ? 'active' : value)}>{label(value)}</span>
 }
 const money = (value?: string | null) => formatDecimal(value ?? '0')
 const ledgerPath = (business: string, id: string) => businessPath(business, 'ledger/'+id)+'?tab=postings'
@@ -96,7 +96,7 @@ function TradeList({ business, module }: Context) {
       <div><p className="section-label">{module.group}</p><h1>{module.label}</h1></div>
       {module.can_edit && <Link className="button primary" to={path('new')}><Plus/> {!cashModule?'Nueva':'Nuevo'} {config[module.code as TradeResource].singular}</Link>}
     </div>
-    <div className="panel commercial-list">
+    <div className={isInvoiceResource(module.code) ? 'panel commercial-list invoice-list' : 'panel commercial-list'}>
       {preInvoice&&<nav className="work-filters" aria-label="Estado del flujo">
         <button className={!workflow?'selected':''} aria-pressed={!workflow} onClick={()=>{const next=new URLSearchParams(params);next.delete('workflow');next.delete('page');setParams(next)}}>Todos</button>
         <button className={workflow?'selected':''} aria-pressed={!!workflow} onClick={()=>{const next=new URLSearchParams(params);next.set('workflow',quoteModule?'unconverted':'open');next.delete('status');next.delete('page');setStatus('');setParams(next)}}>{quoteModule?'Vigentes sin vincular':'Pendientes de facturar'}</button>
@@ -111,16 +111,29 @@ function TradeList({ business, module }: Context) {
         {params.size>0 && <button type="button" className="button plain" onClick={()=>{setReference('');setStatus('');setFrom('');setTo('');setParams({})}}>Limpiar</button>}
       </form>
       {query.isPending?<Loading/>:query.isError?<ErrorMessage error={query.error}/>:<>
-        <div className="table-scroll" tabIndex={0} role="region" aria-label={module.label}><table><thead><tr><th>Referencia</th><th>Fecha</th><th>Tercero / concepto</th><th>Estado</th><th className="numeric">Importe</th>{!cashModule&&<th>{quoteModule?'Vinculación':isOrderModule?'Facturación':isNoteResource(module.code)?'Saldo a favor':'Saldo pendiente'}</th>}<th></th></tr></thead>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label={module.label}>
+          <table role="table" aria-label={module.label}>
+            <thead><tr>
+              <th scope="col">Referencia</th><th scope="col">Fecha</th><th scope="col">Tercero / concepto</th>
+              <th scope="col">Estado</th><th scope="col" className="numeric">Importe</th>
+              {!cashModule&&<th scope="col" className={isInvoiceResource(module.code) || isNoteResource(module.code) ? 'numeric' : undefined}>
+                {quoteModule?'Vinculación':isOrderModule?'Facturación':isNoteResource(module.code)?'Saldo a favor':'Saldo pendiente'}
+              </th>}
+              <th scope="col" aria-label="Abrir documento"></th>
+            </tr></thead>
         <tbody>{query.data.results.map(row=><tr key={row.id}>
-          <td className="mono">{row.reference||'Borrador'}</td><td>{row.document_date||'—'}</td>
-          <td><Link className="record-link" to={path(row.id)}>{row.party_name||row.description||row.reference||'Ver registro'}</Link>{row.party_name&&row.description&&<div className="muted text-xs">{row.description}</div>}</td>
-          <td><Status value={row.status}/></td><td className="numeric">{money(row.total)} {row.currency_code}</td>
+          <td className="document-ref">{row.reference||'Borrador'}</td><td className="document-date">{formatDate(row.document_date||'—')}</td>
+          <td className="document-party"><Link className="record-link" to={path(row.id)}>{row.party_name||row.description||row.reference||'Ver registro'}</Link>{row.party_name&&row.description&&<div className="muted text-xs">{row.description}</div>}</td>
+          <td className="document-status"><Status value={row.status}/></td>
+          <td className="numeric document-amount" data-label="Importe">{formatAmount(row.total)} <small>{row.currency_code}</small></td>
           {isQuote(row)&&<td>{row.status==='issued'?(row.linked_orders+row.linked_invoices>0?'Vinculada':'Sin vincular'):'—'}</td>}
           {isOrder(row)&&<td><Status value={row.billing_status}/></td>}
-          {isNote(row)&&<td className="numeric">{money(row.available_credit)} {row.currency_code}</td>}
-          {isInvoice(row)&&<td><span className="numeric">{money(row.outstanding)} {row.currency_code}</span><div className="muted text-xs">{label(row.payment_status)}</div></td>}
-          <td><Link className="icon-button" aria-label={'Abrir '+(row.reference||row.party_name||'borrador')} to={path(row.id)}><ChevronRight/></Link></td>
+          {isNote(row)&&<td className="numeric">{formatAmount(row.available_credit)} {row.currency_code}</td>}
+          {isInvoice(row)&&<td className="numeric document-due" data-label="Saldo pendiente">
+            {formatAmount(row.outstanding)} <small>{row.currency_code}</small>
+            <div className="muted text-xs">{label(row.payment_status)}</div>
+          </td>}
+          <td className="document-open"><Link className="icon-button" aria-label={'Abrir '+(row.reference||row.party_name||'borrador')} to={path(row.id)}><ChevronRight/></Link></td>
         </tr>)}</tbody></table></div>
         {!query.data.results.length&&<Empty>No hay documentos para los filtros seleccionados.</Empty>}
         <Pager data={query.data} page={page} setPage={n=>{const next=new URLSearchParams(params);next.set('page',String(n));setParams(next)}}/>
@@ -429,17 +442,41 @@ function TradeDetail({business,businessName,module,modules=[],doc}:Context&{doc:
     <article className="panel printable-document" style={{borderTopColor:presentation.data?.accent_color,borderTopWidth:3}}>
       <div className="document-paper-head"><div>{businessName&&<p className="document-issuer">{businessName}</p>}<p className="section-label">{presentation.data?.title??module.label}</p><p className="document-number">{doc.reference||'Borrador'}</p><p>{doc.description}</p></div><Status value={doc.status}/></div><DocumentHeader presentation={presentation.data}/><DocumentFieldDisplay data={custom.data?.header} top/>
       <dl className="document-meta"><div><dt>{config[resource].party}</dt><dd>{doc.party_name||'—'}</dd>{doc.party_tax_identifier&&<dd className="muted">{doc.party_tax_identifier}</dd>}{doc.billing_address&&<dd className="muted preserve-lines">{doc.billing_address}</dd>}</div>
-        <div><dt>Fecha</dt><dd>{doc.document_date||'—'}</dd></div><div><dt>Moneda</dt><dd>{doc.currency_code||'—'}</dd></div>
-        {invoice&&<div><dt>Vencimiento</dt><dd>{doc.due_date||'—'}</dd></div>}
+        <div><dt>Fecha</dt><dd>{formatDate(doc.document_date||'—')}</dd></div><div><dt>Moneda</dt><dd>{doc.currency_code||'—'}</dd></div>
+        {invoice&&<div><dt>Vencimiento</dt><dd>{formatDate(doc.due_date||'—')}</dd></div>}
         {invoice&&doc.physical_location_id&&<div><dt>{isSaleResource(resource)?'Entrega simultánea':'Recepción simultánea'}</dt><dd>{doc.physical_document_id&&canRead(isSaleResource(resource)?'delivery_notes':'goods_receipts')?<Link className="record-link" to={businessPath(business,(isSaleResource(resource)?'delivery_notes':'goods_receipts')+'/'+doc.physical_document_id)}>Ver movimiento físico</Link>:doc.status==='draft'?'Se registrará al contabilizar':'Movimiento vinculado'}</dd></div>}
         {note&&doc.physical_location_id&&<div><dt>Devolución física</dt><dd>{canRead('inventory_locations')?<Link className="record-link" to={businessPath(business,'inventory_locations/'+doc.physical_location_id)+'?tab=movements'}>Ver movimientos del almacén</Link>:'Movimiento vinculado'}</dd></div>}
         {note&&<div><dt>Factura vinculada</dt><dd>{doc.invoice_id&&canRead(invoiceResource(resource))?<Link className="record-link" to={businessPath(business,invoiceResource(resource)+'/'+doc.invoice_id)}>{doc.invoice_reference||doc.invoice_id}</Link>:doc.invoice_reference||'Sin asignación'}</dd></div>}
         {preInvoice&&<div><dt>{quote?'Válida hasta':'Entrega prevista'}</dt><dd>{doc.expected_date||'—'}</dd></div>}
         {cash&&<div><dt>Origen</dt><dd>{doc.bank_account_name??(doc.advance_from_id?'Anticipo':'—')}</dd></div>}
       </dl>
-      {!cash&&<><div className="table-scroll" role="region" aria-label="Líneas del documento" tabIndex={0}><table><thead><tr><th>Descripción</th><th className="numeric">Cantidad</th><th className="numeric">Precio</th><th className="numeric">Base</th><th className="numeric">Impuesto</th><th className="numeric">Total</th>{order&&<><th className="numeric">Por facturar</th><th className="numeric">{side==='sales'?'Por entregar':'Por recibir'}</th></>}</tr></thead>
-        <tbody>{commercialLines.map(line=><tr key={line.id}><td><div>{line.description||'—'}</div><LineFieldDisplay data={custom.data} record={line.id}/>{line.item_code&&<span className="muted text-xs">{line.item_code}</span>}{line.project_id&&canRead('projects')&&<div><Link className="record-link" to={businessPath(business,'projects/'+line.project_id)}>Ver proyecto</Link></div>}</td><td className="numeric">{money(line.quantity)}</td><td className="numeric">{money(line.unit_price)}</td><td className="numeric">{money(line.subtotal)}</td><td className="numeric">{money(line.tax_total)}</td><td className="numeric">{money(line.total)}</td>{order&&<><td className="numeric">{money(line.remaining_quantity)}</td><td className="numeric">{line.pending_fulfillment_quantity==null?'—':money(line.pending_fulfillment_quantity)}</td></>}</tr>)}</tbody></table></div>
-        <div className="document-totals"><div><span>Subtotal</span><strong>{money(doc.subtotal)}</strong></div><div><span>Impuestos</span><strong>{money(doc.tax_total)}</strong></div>{money(doc.withholding_total)!=='0'&&<div><span>Retención</span><strong>{money(doc.withholding_total)}</strong></div>}<div className="document-grand"><span>Total {doc.currency_code}</span><strong>{money(doc.total)}</strong></div></div></>}
+      {!cash&&<><div className="table-scroll document-lines" role="region" aria-label="Líneas del documento" tabIndex={0}>
+        <table role="table" aria-label="Líneas del documento">
+          <thead><tr>
+            <th scope="col">Descripción</th>
+            <th scope="col" className="numeric">Cantidad</th><th scope="col" className="numeric">Precio</th>
+            <th scope="col" className="numeric">Base</th><th scope="col" className="numeric">Impuesto</th>
+            <th scope="col" className="numeric">Total</th>
+            {order&&<><th scope="col" className="numeric">Por facturar</th><th scope="col" className="numeric">{side==='sales'?'Por entregar':'Por recibir'}</th></>}
+          </tr></thead>
+          <tbody>{commercialLines.map(line=><tr key={line.id}>
+            <td><div>{line.description||'—'}</div><LineFieldDisplay data={custom.data} record={line.id}/>
+              {line.item_code&&<span className="muted text-xs">{line.item_code}</span>}
+              {line.project_id&&canRead('projects')&&<div><Link className="record-link" to={businessPath(business,'projects/'+line.project_id)}>Ver proyecto</Link></div>}
+            </td>
+            <td className="numeric" data-label="Cantidad">{formatAmount(line.quantity)}</td>
+            <td className="numeric" data-label="Precio">{formatAmount(line.unit_price)}</td>
+            <td className="numeric" data-label="Base">{formatAmount(line.subtotal)}</td>
+            <td className="numeric" data-label="Impuesto">{formatAmount(line.tax_total)}</td>
+            <td className="numeric" data-label="Total">{formatAmount(line.total)}</td>
+            {order&&<>
+              <td className="numeric" data-label="Por facturar">{formatAmount(line.remaining_quantity ?? '0')}</td>
+              <td className="numeric" data-label={side==='sales'?'Por entregar':'Por recibir'}>{line.pending_fulfillment_quantity==null?'—':formatAmount(line.pending_fulfillment_quantity)}</td>
+            </>}
+          </tr>)}</tbody>
+        </table>
+      </div>
+        <div className="document-totals"><div><span>Subtotal</span><strong>{formatAmount(doc.subtotal)}</strong></div><div><span>Impuestos</span><strong>{formatAmount(doc.tax_total)}</strong></div>{money(doc.withholding_total)!=='0'&&<div><span>Retención</span><strong>{formatAmount(doc.withholding_total)}</strong></div>}<div className="document-grand"><span>Total {doc.currency_code}</span><strong>{formatAmount(doc.total)}</strong></div></div></>}
       {cash&&<>
         {doc.allocations.length>0&&<><h3 className="document-table-title">Asignaciones a facturas</h3><div className="table-scroll" tabIndex={0} role="region" aria-label="Asignaciones a facturas"><table><thead><tr><th>Factura</th><th className="numeric">Importe factura</th><th className="numeric">Importe movimiento</th><th className="numeric">Importe base asignado</th></tr></thead>
           <tbody>{doc.allocations.map(a=><tr key={a.id}><td><Link to={businessPath(business,invoiceResource(resource)+'/'+a.invoice_id)}>{a.invoice_reference}</Link></td><td className="numeric">{money(a.invoice_amount)} {a.invoice_currency_code}</td><td className="numeric">{money(a.amount)} {doc.currency_code}</td><td className="numeric">{money(a.base_amount)}</td></tr>)}</tbody></table></div></>}
@@ -449,7 +486,7 @@ function TradeDetail({business,businessName,module,modules=[],doc}:Context&{doc:
       {'inventory_cost_base' in doc&&doc.inventory_cost_base!==null&&<div className="document-balance"><div><span>Costo de ventas (moneda base)</span><strong>{money(doc.inventory_cost_base)}</strong></div></div>}
       {note&&doc.inventory_value_delta_base!==null&&<div className="document-balance"><div><span>Variación del valor de inventario (base)</span><strong>{money(doc.inventory_value_delta_base)}</strong></div>{doc.inventory_return_posting_id&&canRead('ledger')&&<Link className="record-link" to={businessPath(business,'ledger/'+doc.inventory_return_posting_id)+'?tab=postings'}>Ver costo de devolución</Link>}</div>}
       {note&&doc.status!=='draft'&&<div className="document-balance"><div><span>Aplicado al emitir</span><strong>{money(doc.applied_amount)} {doc.currency_code}</strong></div><div><span>Saldo a favor disponible</span><strong>{money(doc.available_credit)} {doc.currency_code}</strong></div></div>}
-      {invoice&&<div className="document-balance"><div><span>Asignado</span><strong>{money(doc.allocated)} {doc.currency_code}</strong></div>{Number(doc.late_fee_amount)>0&&<div><span>Recargos por mora</span><strong>{money(doc.late_fee_amount)} {doc.currency_code}</strong></div>}<div><span>Saldo pendiente</span><strong>{money(doc.outstanding)} {doc.currency_code}</strong></div><Status value={doc.payment_status}/></div>}
+      {invoice&&<div className="document-balance"><div><span>Asignado</span><strong>{formatAmount(doc.allocated)} {doc.currency_code}</strong></div>{Number(doc.late_fee_amount)>0&&<div><span>Recargos por mora</span><strong>{formatAmount(doc.late_fee_amount)} {doc.currency_code}</strong></div>}<div><span>Saldo pendiente</span><strong>{formatAmount(doc.outstanding)} {doc.currency_code}</strong></div><div><span>Estado de pago</span><Status value={doc.payment_status}/></div></div>}
       {order&&<div className="document-balance"><span>Estado de facturación</span><Status value={doc.billing_status}/></div>}
       <DocumentFieldDisplay data={custom.data?.header}/><DocumentFooter presentation={presentation.data}/>
     </article>

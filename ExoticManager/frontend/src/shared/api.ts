@@ -57,3 +57,14 @@ export function formatDecimal(value: string): string {
   if (!significant && (integer === '-0' || integer === '+0')) return '0'
   return significant ? integer + '.' + significant : integer
 }
+
+// Solo para lectura. Los campos editables y los datos enviados conservan la precisión original.
+export function formatAmount(value: string): string {
+  const [integer, fraction] = formatDecimal(value).split('.')
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return fraction ? grouped + ',' + fraction : grouped
+}
+
+export function formatDate(value: string): string {
+  return value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
+}

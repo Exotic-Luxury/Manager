@@ -1,4 +1,4 @@
-import { ArrowRightFromSquare, Bars, Box, ChartColumn, Link as LinkIcon, FileText, House, Magnifier, Persons, Receipt, ShoppingCart, ChevronRight, Plus } from '@gravity-ui/icons'
+import { ArrowRight, ArrowRightFromSquare, Bars, Box, Briefcase, ChartColumn, Clock, Comments, Folder, Link as LinkIcon, FileText, House, Magnifier, Paperclip, Persons, Receipt, ShoppingCart, ChevronRight, Plus, TagDollar, Xmark } from '@gravity-ui/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useLocation } from 'react-router-dom'
@@ -31,7 +31,9 @@ const BackupsWorkspace = lazy(() => import('./features/backups').then(module => 
 const BankWorkspace = lazy(() => import('./features/bank-workspace').then(module => ({ default: module.BankWorkspace })))
 const StockWorkspace = lazy(() => import('./features/stock').then(module => ({ default: module.StockWorkspace })))
 
-const icons = { summary: House, attachments: FileText, projects: ChartColumn, backups: Box, bank_rules: Receipt, document_templates: FileText, emails: Receipt, customers: Persons, suppliers: Persons, sales_orders: ShoppingCart,
+const icons = { summary: House, audit: Clock, folders: Folder, support: Comments, attachments: Paperclip, projects: Briefcase,
+  late_payment_fees: TagDollar, billable_time: Clock, withholding_tax_receipts: FileText,
+  backups: Box, bank_rules: Receipt, document_templates: FileText, emails: Receipt, customers: Persons, suppliers: Persons, sales_orders: ShoppingCart,
   purchase_orders: ShoppingCart, sales_quotes: FileText, purchase_quotes: FileText, sales_invoices: Receipt, purchase_invoices: FileText, credit_notes: Receipt, debit_notes: FileText,
   inventory_locations: Box, goods_receipts: Receipt, delivery_notes: FileText, inventory_transfers: Box, inventory_write_offs: Box, inventory_items: Box, inventory_kits: Box, production_orders: Box, non_inventory_items: Box, payments: FileText, receipts: Receipt, inter_account_transfers: ArrowRightFromSquare, bank_reconciliations: Receipt, reports: ChartColumn, integrations: LinkIcon }
 
@@ -50,7 +52,7 @@ function Login({ onLogin }: { onLogin: (session: Session) => void }) {
     catch (err) { setError(err) } finally { setBusy(false) }
   }
   return <div className="login-layout">
-    <div className="login-aside"><Brand /><div className="login-title"><h1>Tu empresa,<br />en un solo lugar.</h1><p>Gestiona clientes, compras y ventas desde un espacio de trabajo compartido.</p></div><div className="login-pattern" aria-hidden="true" /></div>
+    <div className="login-aside"><Brand /><div className="login-title"><h1>Tu empresa,<br />en un solo lugar</h1><p>Gestiona clientes, compras y ventas desde un espacio de trabajo compartido.</p></div></div>
     <main className="login-main"><form className="login-form" onSubmit={submit}>
       <h2>Iniciar sesión</h2><p className="muted">Accede a tu espacio de trabajo.</p>
       {error !== undefined && <ErrorMessage error={error} />}
@@ -213,7 +215,7 @@ function WorkspaceContent({ business, businesses, resource, recordId, session, l
     <aside ref={sidebarRef} id="workspace-sidebar" className={'sidebar ' + (navOpen ? 'nav-open' : '')}
       role={drawerOpen ? 'dialog' : undefined} aria-modal={drawerOpen || undefined} aria-label={drawerOpen ? 'Menú de navegación' : undefined}
       onKeyDown={drawerKeys}>
-      <button ref={closeButton} type="button" className="icon-button mobile-close" aria-label="Cerrar menú" onClick={() => closeMenu()}><ChevronRight className="rotate-180" /></button>
+      <button ref={closeButton} type="button" className="icon-button mobile-close" aria-label="Cerrar menú" onClick={() => closeMenu()}><Xmark /></button>
       <Link to="/" className="brand-link" onClick={() => closeMenu(false)}><Brand /></Link>
       <div className="business-picker"><label htmlFor="workspace-company">Empresa</label><select id="workspace-company" value={business.id} onChange={e => { closeMenu(false); navigate(businessPath(e.target.value, 'summary')) }}>{businesses.map(company => <option value={company.id} key={company.id}>{company.name}</option>)}</select></div>
       <nav aria-label="Menú principal" data-guide="navigation">{[...new Set(modules.map(module => module.group))].map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>
@@ -223,7 +225,11 @@ function WorkspaceContent({ business, businesses, resource, recordId, session, l
     {drawerOpen && <div aria-hidden="true" className="nav-backdrop" onClick={() => closeMenu()} />}
     <div className="workspace-main" inert={drawerOpen}>
       <header className="topbar"><button ref={menuButton} className="icon-button mobile-menu" data-guide="mobile-menu" aria-label="Abrir menú" aria-controls="workspace-sidebar" aria-expanded={drawerOpen} onClick={() => setNavOpen(true)}><Bars /></button>
-        <form className="global-search" data-guide="global-search" onSubmit={search}><Magnifier /><input aria-label="Búsqueda global" placeholder="Buscar por código o referencia…" value={term} onChange={e => setTerm(e.target.value)} maxLength={255} /><button type="submit" className="search-submit">Buscar</button></form>
+        <form className="global-search" data-guide="global-search" onSubmit={search}>
+          <Magnifier aria-hidden="true" />
+          <input aria-label="Búsqueda global" placeholder={mobile ? 'Buscar' : 'Buscar por código o referencia'} value={term} onChange={e => setTerm(e.target.value)} maxLength={255} />
+          <button type="submit" className="search-submit" aria-label="Buscar">{mobile ? <ArrowRight aria-hidden="true" /> : 'Buscar'}</button>
+        </form>
         <GuideButton /><span className="live-status" role="status"><span className={connected ? 'dot connected' : 'dot'} />{connected ? 'En vivo' : 'Sin conexión en vivo'}</span>
       </header>
       <main ref={contentRef} id="workspace-content" tabIndex={-1} className="content" key={location.pathname}>
