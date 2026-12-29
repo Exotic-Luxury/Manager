@@ -9,8 +9,8 @@ from datetime import date
 from pathlib import Path
 
 from export import extract
-from pilot import INCOME,set_singleton
-from probe import BUSINESS,LEGACY_DLL,create,free_port,request
+from pilot import INCOME, set_singleton
+from probe import BUSINESS, LEGACY_DLL, create, free_port, request
 
 
 def run(output:Path,dataset:Path)->None:
@@ -22,8 +22,10 @@ def run(output:Path,dataset:Path)->None:
             try:
                 for _ in range(100):
                     try:
-                        request(origin,"/api4"); break
-                    except OSError:time.sleep(.2)
+                        request(origin,"/api4")
+                        break
+                    except OSError:
+                        time.sleep(.2)
                 assert request(origin,"/api4/business",{"name":BUSINESS}) is True
                 set_singleton(origin,"base-currency",code="COP",name="Peso colombiano",decimalPlaces=2)
                 set_singleton(origin,"withholding-tax",withholdingTaxReceivable=True)
@@ -37,8 +39,11 @@ def run(output:Path,dataset:Path)->None:
                 extract(Path(folder)/"Businesses"/(BUSINESS+".manager"),dataset,"1d2e5ed9-946c-45fd-ad52-4db7ee39c401","Piloto servicios Manager",None,None,as_of=date(2026,12,19))
             finally:
                 server.terminate()
-                try:server.wait(timeout=10)
-                except subprocess.TimeoutExpired:server.kill();server.wait()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)

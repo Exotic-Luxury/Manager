@@ -10,8 +10,8 @@ from datetime import date
 from pathlib import Path
 
 from export import extract
-from pilot import EXPENSE, EQUITY, set_singleton
-from probe import BUSINESS, LEGACY_DLL, create, free_port, get, request, format_json
+from pilot import EQUITY, EXPENSE, set_singleton
+from probe import BUSINESS, LEGACY_DLL, create, format_json, free_port, get, request
 
 LIABILITY="ed5a19f6-12c5-45cc-b4b7-4e79f7ef50bc"
 
@@ -54,7 +54,8 @@ def run(output:Path,dataset:Path)->None:
                 (output/"manager-payroll-reports.json").write_text(json.dumps(reports,default=format_json,indent=2))
             finally:
                 server.terminate()
-                try:server.wait(timeout=10)
+                try:
+                    server.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     server.kill()
                     server.wait()

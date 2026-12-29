@@ -9,8 +9,8 @@ from datetime import date
 from pathlib import Path
 
 from export import extract
-from pilot import INCOME,set_singleton
-from probe import BUSINESS,LEGACY_DLL,create,free_port,request
+from pilot import INCOME, set_singleton
+from probe import BUSINESS, LEGACY_DLL, create, free_port, request
 
 
 def run(output:Path,dataset:Path)->None:
@@ -21,8 +21,11 @@ def run(output:Path,dataset:Path)->None:
             server=subprocess.Popen(['dotnet',str(LEGACY_DLL),'--urls',origin,'--path',folder,'--edition=desktop'],stdout=log,stderr=log)
             try:
                 for _ in range(100):
-                    try:request(origin,'/api4');break
-                    except OSError:time.sleep(.2)
+                    try:
+                        request(origin,'/api4')
+                        break
+                    except OSError:
+                        time.sleep(.2)
                 assert request(origin,'/api4/business',{'name':BUSINESS}) is True
                 set_singleton(origin,'base-currency',code='COP',name='Peso colombiano',decimalPlaces=2)
                 header=create(origin,'text-custom-field',name='Contrato',placement=['5170f738-cfba-42e3-bb8e-a7d5c5ab66f2','ad12b60b-23bf-4421-94df-8be79cef533e'],description='Código del contrato',displayOnView=True,showAtTheTop=True,position=10)
@@ -35,9 +38,16 @@ def run(output:Path,dataset:Path)->None:
                 extract(Path(folder)/'Businesses'/(BUSINESS+'.manager'),dataset,'1d2e5ed9-946c-45fd-ad52-4db7ee39c393','Piloto campos personalizados Manager',None,None,as_of=date(2026,12,19))
             finally:
                 server.terminate()
-                try:server.wait(timeout=10)
-                except subprocess.TimeoutExpired:server.kill();server.wait()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('output',type=Path);parser.add_argument('dataset',type=Path);args=parser.parse_args();run(args.output,args.dataset)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output',type=Path)
+    parser.add_argument('dataset',type=Path)
+    args=parser.parse_args()
+    run(args.output,args.dataset)

@@ -44,8 +44,11 @@ def run(output: Path, dataset: Path) -> None:
                     "9a561c6d-d725-4b70-935c-5bfcc98751bc", "Piloto vínculos físicos Manager", None, None, as_of=date(2026,12,20))
         finally:
             process.terminate()
-            try:process.wait(timeout=10)
-            except subprocess.TimeoutExpired:process.kill();process.wait()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
 
 
 if __name__ == "__main__":

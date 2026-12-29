@@ -39,11 +39,15 @@ def run(output: Path, dataset: Path, foreign: bool = False) -> None:
         process=subprocess.Popen(["dotnet",str(LEGACY_DLL),"--urls",origin,"--path",folder,"--edition=desktop"],stdout=log,stderr=log)
         try:
             for _ in range(100):
-                try:request(origin,"/api4");break
+                try:
+                    request(origin,"/api4")
+                    break
                 except OSError:
-                    if process.poll() is not None:raise RuntimeError("ManagerServer terminó.")
+                    if process.poll() is not None:
+                        raise RuntimeError("ManagerServer terminó.")
                     time.sleep(.2)
-            else:raise RuntimeError("ManagerServer no inició.")
+            else:
+                raise RuntimeError("ManagerServer no inició.")
             assert request(origin,"/api4/business",{"name":BUSINESS}) is True
             set_singleton(origin,"base-currency",code="COP",name="Peso colombiano",decimalPlaces=2)
             employee_fields = {}
@@ -70,9 +74,17 @@ def run(output: Path, dataset: Path, foreign: bool = False) -> None:
             extract(Path(folder)/"Businesses"/(BUSINESS+".manager"),dataset,business_id,name,None,None,as_of=date(2026,12,19))
         finally:
             process.terminate()
-            try:process.wait(timeout=10)
-            except subprocess.TimeoutExpired:process.kill();process.wait()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
 
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("output",type=Path);parser.add_argument("dataset",type=Path);parser.add_argument("--foreign",action="store_true");args=parser.parse_args();run(args.output,args.dataset,args.foreign)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("dataset",type=Path)
+    parser.add_argument("--foreign",action="store_true")
+    args=parser.parse_args()
+    run(args.output,args.dataset,args.foreign)

@@ -217,18 +217,24 @@ def asset_views(origin: str, payload: dict[str, Any], cutoff: date) -> dict[str,
     result=[]
     for kind in ('fixed_asset','intangible_asset'):
         records=[row for row in payload['records'] if row['type']==kind and not row['prototype']]
-        if not records:continue
+        if not records:
+            continue
         resource=kind.replace('_','-')+'-summary'
         key=create(origin,resource,fromDate='0001-01-01T00:00:00',toDate=cutoff.isoformat()+'T00:00:00')
         report=get(origin,resource+'-view',key=key,language='en')
         rows={row['displayName']:row for row in report['rows']['items'] if not row.get('isTotalRow')}
         for record in records:
-            data=record['data'];name=(data.get('item_code')+' - ' if data.get('item_code') else '')+data['item_name']
-            group=rows.get(name);cost=Decimal(0);accumulated=Decimal(0)
+            data=record['data']
+            name=(data.get('item_code')+' - ' if data.get('item_code') else '')+data['item_name']
+            group=rows.get(name)
+            cost=Decimal(0)
+            accumulated=Decimal(0)
             if group:
                 for child in group['rows']['items']:
-                    if child['displayName']=='At cost':cost=number(child['cells'][-1])
-                    else:accumulated=-number(child['cells'][-1])
+                    if child['displayName']=='At cost':
+                        cost=number(child['cells'][-1])
+                    else:
+                        accumulated=-number(child['cells'][-1])
             result.append({'asset_id':record['id'],'kind':kind,'cost_base':str(cost),'accumulated_base':str(accumulated),'carrying_base':str(cost-accumulated)})
     return {'as_of':cutoff.isoformat(),'assets':result}
 

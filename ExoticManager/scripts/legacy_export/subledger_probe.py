@@ -45,8 +45,11 @@ def run(output:Path,dataset:Path)->None:
                 extract(Path(folder)/"Businesses"/(BUSINESS+".manager"),dataset,"1d2e5ed9-946c-45fd-ad52-4db7ee39c399","Piloto submayores Manager",None,None,as_of=date(2026,12,19))
             finally:
                 server.terminate()
-                try:server.wait(timeout=10)
-                except subprocess.TimeoutExpired:server.kill();server.wait()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)

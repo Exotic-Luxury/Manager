@@ -20,11 +20,15 @@ def run(output: Path, dataset: Path) -> None:
         process = subprocess.Popen(["dotnet", str(LEGACY_DLL), "--urls", origin, "--path", folder, "--edition=desktop"], stdout=log, stderr=log)
         try:
             for _ in range(100):
-                try:request(origin,"/api4");break
+                try:
+                    request(origin,"/api4")
+                    break
                 except OSError:
-                    if process.poll() is not None:raise RuntimeError("ManagerServer terminó.")
+                    if process.poll() is not None:
+                        raise RuntimeError("ManagerServer terminó.")
                     time.sleep(.2)
-            else:raise RuntimeError("ManagerServer no inició.")
+            else:
+                raise RuntimeError("ManagerServer no inició.")
             assert request(origin,"/api4/business",{"name":BUSINESS}) is True
             set_singleton(origin,"base-currency",code="COP",name="Peso colombiano",decimalPlaces=2)
             supplier=create(origin,"supplier",name="Proveedor flete")
@@ -42,9 +46,16 @@ def run(output: Path, dataset: Path) -> None:
             extract(Path(folder)/"Businesses"/(BUSINESS+".manager"),dataset,"b59ea02e-4503-44e3-95cc-d89b846475ec","Piloto costos de adquisición Manager",None,None,as_of=date(2026,12,19))
         finally:
             process.terminate()
-            try:process.wait(timeout=10)
-            except subprocess.TimeoutExpired:process.kill();process.wait()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
 
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("output",type=Path);parser.add_argument("dataset",type=Path);args=parser.parse_args();run(args.output,args.dataset)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("dataset",type=Path)
+    args=parser.parse_args()
+    run(args.output,args.dataset)
