@@ -15,6 +15,7 @@ using Sentry;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
@@ -48,16 +49,14 @@ namespace ManagerServer
                 options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(["application/x-manager"]);
             });
 
-            builder.Services.Configure<GzipCompressionProviderOptions>(x => x.Level = System.IO.Compression.CompressionLevel.Optimal);
-            builder.Services.Configure<BrotliCompressionProviderOptions>(x => x.Level = System.IO.Compression.CompressionLevel.Optimal);
+            builder.Services.Configure<GzipCompressionProviderOptions>(x => x.Level = CompressionLevel.Optimal);
+            builder.Services.Configure<BrotliCompressionProviderOptions>(x => x.Level = CompressionLevel.Optimal);
 
             builder.Services.Configure<FormOptions>(x =>
             {
-                x.ValueCountLimit = int.MaxValue;
-                x.KeyLengthLimit = int.MaxValue;
-                x.ValueLengthLimit = int.MaxValue;
-                x.MultipartHeadersCountLimit = int.MaxValue;
-                x.MultipartBoundaryLengthLimit = int.MaxValue;
+                x.ValueCountLimit = 16384;
+                x.KeyLengthLimit = 4096;
+                x.ValueLengthLimit = 16 * 1024 * 1024;
             });
 
             builder.Services.AddLogging(x => x.AddSimpleConsole(c => c.SingleLine = true));
@@ -138,27 +137,13 @@ namespace ManagerServer
             {
                 errorApp.Run(async context =>
                 {
-                    Console.WriteLine("Exception");
-                    var feature = context.Features.Get<IExceptionHandlerPathFeature>();
-                    var exception = feature?.Error;
-
-                    if (!context.Response.HasStarted)
-                    {
-                        context.Response.StatusCode = 500;
-                        context.Response.ContentType = "text/html";
-                        context.Response.Headers["x-manager-exception"] = exception.GetType().Name;
-                    }
-
-                    await context.Response.WriteAsync("<h1>Internal Error</h1>");
-                    await context.Response.WriteAsync("<hr />");
-                    await context.Response.WriteAsync("Manager " + typeof(Program).Assembly.GetName().Version.ToString());
-                    await context.Response.WriteAsync("<hr />");
-                    if (exception != null)
-                    {
-                        Console.WriteLine(exception.ToString());
-                        await context.Response.WriteAsync("<pre>" + exception.ToString() + "</pre>");
-                    }
-                    await context.Response.WriteAsync(@"<p><a href=""javascript:window.history.back();"">Go back</a>");
+                    var exception = context.Features.Get<IExceptionHandlerPathFeature>()?.Error;
+                    app.Logger.LogError("Request {RequestId} failed with {ErrorType}",
+                        context.TraceIdentifier, exception?.GetType().Name);
+                    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                    context.Response.ContentType = "text/plain; charset=utf-8";
+                    context.Response.Headers.CacheControl = "no-store";
+                    await context.Response.WriteAsync("Internal server error.");
                 });
             });
 #endif
@@ -325,9 +310,7 @@ namespace ManagerServer
 
             if (!response.IsSuccessStatusCode)
             {
-                var body = await response.Content.ReadAsStringAsync();
-                throw new InvalidOperationException(
-                    $"PUT {url} returned {(int)response.StatusCode} {response.StatusCode}. Body: {body}");
+                throw new InvalidOperationException($"OpenAPI publication returned {(int)response.StatusCode}.");
             }
 
             Console.WriteLine($"Published {documents.Count} OpenAPI document(s) to {url}");

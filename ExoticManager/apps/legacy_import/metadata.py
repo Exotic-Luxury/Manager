@@ -281,8 +281,12 @@ class MetadataLoader(CatalogLoader):
                 if not media:
                     raise MigrationError("Imagen personalizada histórica sin archivo.")
                 raw = bytes(media.file.content)
-                with Image.open(BytesIO(raw)) as image:
-                    mime = {"PNG": "png", "JPEG": "jpeg", "GIF": "gif", "WEBP": "webp"}.get(image.format or "")
+                formats = {"PNG": "png", "JPEG": "jpeg", "GIF": "gif", "WEBP": "webp"}
+                try:
+                    with Image.open(BytesIO(raw), formats=list(formats)) as image:
+                        mime = formats.get(image.format or "")
+                except (OSError, Image.DecompressionBombError, SyntaxError) as exc:
+                    raise MigrationError("Imagen personalizada histórica inválida.") from exc
                 if not mime:
                     raise MigrationError("Formato de imagen personalizada sin equivalencia.")
                 value = f"data:image/{mime};base64," + b64encode(raw).decode()

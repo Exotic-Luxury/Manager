@@ -1,7 +1,14 @@
 // window-utils.js - Window management utilities
 const { shell, BrowserWindow } = require('electron');
 const path = require('path');
-const { isExternalUrl } = require('./tab-utils');
+const { isAppUrl, webUrl } = require('./tab-utils');
+
+function openInBrowser(value) {
+  const url = webUrl(value);
+  if (url) {
+    void shell.openExternal(url.href).catch(() => console.error('Could not open external link'));
+  }
+}
 
 /**
  * Configures a BrowserWindow to handle external links properly
@@ -9,36 +16,20 @@ const { isExternalUrl } = require('./tab-utils');
  * @param {number} port - Server port number
  */
 function configureExternalLinkHandling(window, port) {
-  // Handle external link navigation
   window.webContents.on('will-navigate', (event, url) => {
-    try {
-      // Check if the URL is external (not localhost)
-      if (isExternalUrl(url, port)) {
-        event.preventDefault();
-        shell.openExternal(url);
-      }
-    } catch (e) {
-      console.error('Error in will-navigate handler:', e);
-    }
+    if (isAppUrl(url, port)) return;
+    event.preventDefault();
+    openInBrowser(url);
   });
-  
-  // Handle new window requests (e.g., target="_blank" links)
-  // Only set this handler if it's a BrowserWindow (has setWindowOpenHandler)
-  if (window.webContents.setWindowOpenHandler) {
-    window.webContents.setWindowOpenHandler(({ url }) => {
-      try {
-        // Check if the URL is external
-        if (isExternalUrl(url, port)) {
-          shell.openExternal(url);
-        }
-        // Always deny - we handle navigation through tabs
-        return { action: 'deny' };
-      } catch (e) {
-        console.error('Error in setWindowOpenHandler:', e);
-        return { action: 'deny' };
-      }
-    });
-  }
+
+  window.webContents.on('will-redirect', (event, url) => {
+    if (!isAppUrl(url, port)) event.preventDefault();
+  });
+
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (!isAppUrl(url, port)) openInBrowser(url);
+    return { action: 'deny' };
+  });
 }
 
 /**
@@ -111,8 +102,10 @@ function createWindow(options) {
   configureExternalLinkHandling(newWindow, port);
   
   // Load the URL if provided
-  if (url) {
+  if (isAppUrl(url, port)) {
     newWindow.loadURL(url);
+  } else if (url) {
+    openInBrowser(url);
   }
   
   return newWindow;
@@ -120,5 +113,6 @@ function createWindow(options) {
 
 module.exports = {
   configureExternalLinkHandling,
+  openInBrowser,
   createWindow
 };

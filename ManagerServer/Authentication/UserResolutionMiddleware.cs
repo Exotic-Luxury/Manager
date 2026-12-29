@@ -1,5 +1,6 @@
 using System;
-using System.Linq;
+using System.Net.Http.Headers;
+using System.Text;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using ManagerServer;
@@ -49,28 +50,27 @@ namespace ManagerServer.Authentication
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(context.Request.Headers["Authorization"]))
+            if (!AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization, out var authorization)
+                || !string.Equals(authorization.Scheme, "Basic", StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrEmpty(authorization.Parameter))
             {
-                var authorization = context.Request.Headers["Authorization"].ToString().Split(' ');
-                if (authorization[0] == "Basic")
-                {
-                    var usernamePassword = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(authorization[1])).Split(':');
-                    var username = usernamePassword[0];
-                    var password = usernamePassword[1];
-
-                    var record = await ApplicationData.Instance.Users.GetByUsernameAsync(username);
-
-                    if (record != null)
-                    {
-                        if (record.Verify(password, null))
-                        {
-                            return record;
-                        }
-                    }
-                }
+                return null;
             }
 
-            return null;
+            string credentials;
+            try
+            {
+                credentials = new UTF8Encoding(false, true).GetString(Convert.FromBase64String(authorization.Parameter));
+            }
+            catch (Exception ex) when (ex is FormatException or DecoderFallbackException)
+            {
+                return null;
+            }
+
+            var separator = credentials.IndexOf(':');
+            if (separator <= 0 || separator == credentials.Length - 1) return null;
+            var record = await ApplicationData.Instance.Users.GetByUsernameAsync(credentials[..separator]);
+            return record?.Verify(credentials[(separator + 1)..], null) == true ? record : null;
         }
     }
 }

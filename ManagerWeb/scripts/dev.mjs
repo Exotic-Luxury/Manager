@@ -18,17 +18,18 @@ function isNuxtPath(path) {
   return pathname === '/app' || pathname?.startsWith('/app/') || pathname?.startsWith('/__nuxt_dev__/')
 }
 
+function allowedOrigin(request) {
+  const host = request.headers.host
+  if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(host)) return false
+  return !request.headers.origin || request.headers.origin === `http://${host}`
+}
+
 const ui = createProxyMiddleware({ target: `http://127.0.0.1:${nuxtPort}`, changeOrigin: false })
 const manager = createProxyMiddleware({ target: backend.origin, changeOrigin: false, xfwd: true })
 
 // The development gateway keeps the legacy application, cookies and API at the same origin.
 const gateway = createServer((request, response) => {
-  if (request.headers.host !== `127.0.0.1:${port}` && request.headers.host !== `localhost:${port}`) {
-    response.writeHead(403).end('Invalid host')
-    return
-  }
-  const origin = request.headers.origin
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && origin && ![`http://127.0.0.1:${port}`, `http://localhost:${port}`].includes(origin)) {
+  if (!allowedOrigin(request)) {
     response.writeHead(403).end('Invalid origin')
     return
   }
@@ -45,7 +46,7 @@ const gateway = createServer((request, response) => {
 
 // Nuxt's development WebSocket must also pass through the gateway.
 gateway.on('upgrade', (request, socket, head) => {
-  if (!isNuxtPath(request.url) || ![`127.0.0.1:${port}`, `localhost:${port}`].includes(request.headers.host)) {
+  if (!isNuxtPath(request.url) || !allowedOrigin(request)) {
     socket.destroy()
     return
   }

@@ -32,10 +32,11 @@ namespace ManagerServer.HttpHandlers
             {
                 await ManagerServer.Pdf.PdfRenderer.RenderToStreamAsync(html, Response.Body);
             }
-            catch (PuppeteerException ex)
+            catch (PuppeteerException)
             {
                 Response.StatusCode = 400;
-                Write(ex.Message);
+                Response.ContentType = "text/plain; charset=utf-8";
+                Write("Unable to render PDF.");
             }
         }
     }

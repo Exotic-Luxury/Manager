@@ -113,9 +113,9 @@ namespace ManagerServer
                     {
                         return ex.Result;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        return Results.InternalServerError(ex.Message);
+                        return Results.InternalServerError("Internal server error.");
                     }
                 });
 
@@ -140,9 +140,9 @@ namespace ManagerServer
                     {
                         return ex.Result;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        return Results.InternalServerError(ex.Message);
+                        return Results.InternalServerError("Internal server error.");
                     }
                 });
 
@@ -171,9 +171,9 @@ namespace ManagerServer
                     {
                         return ex.Result;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        return Results.InternalServerError(ex.Message);
+                        return Results.InternalServerError("Internal server error.");
                     }
                 });
 
@@ -201,9 +201,9 @@ namespace ManagerServer
                     {
                         return ex.Result;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        return Results.InternalServerError(ex.Message);
+                        return Results.InternalServerError("Internal server error.");
                     }
                 });
 
@@ -223,9 +223,9 @@ namespace ManagerServer
                     {
                         return ex.Result;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        return Results.InternalServerError(ex.Message);
+                        return Results.InternalServerError("Internal server error.");
                     }
                 });
 
@@ -263,9 +263,9 @@ namespace ManagerServer
                     {
                         return ex.Result;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        return Results.InternalServerError(ex.Message);
+                        return Results.InternalServerError("Internal server error.");
                     }
                 });
 
@@ -302,9 +302,9 @@ namespace ManagerServer
                     {
                         return ex.Result;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        return Results.InternalServerError(ex.Message);
+                        return Results.InternalServerError("Internal server error.");
                     }
                 });
 
@@ -332,9 +332,9 @@ namespace ManagerServer
                     {
                         return ex.Result;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        return Results.InternalServerError(ex.Message);
+                        return Results.InternalServerError("Internal server error.");
                     }
                 });                
             }            
@@ -380,9 +380,9 @@ namespace ManagerServer
                 {
                     return ex.Result;
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    return Results.InternalServerError(ex.Message);
+                    return Results.InternalServerError("Internal server error.");
                 }
             });
 
@@ -401,9 +401,9 @@ namespace ManagerServer
                 {
                     return ex.Result;
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    return Results.InternalServerError(ex.Message);
+                    return Results.InternalServerError("Internal server error.");
                 }
             });
 
@@ -422,9 +422,9 @@ namespace ManagerServer
                 {
                     return ex.Result;
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    return Results.InternalServerError(ex.Message);
+                    return Results.InternalServerError("Internal server error.");
                 }
             }).AddEndpointFilter(async (context, next) =>
             {

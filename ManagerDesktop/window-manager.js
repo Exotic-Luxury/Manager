@@ -3,7 +3,7 @@ const { BrowserWindow, BrowserView, WebContentsView, Menu, ipcMain } = require('
 const path = require('path');
 const { configureExternalLinkHandling } = require('./window-utils');
 const { createContextMenu, updateNavigationMenu } = require('./menu-builder');
-const { parseTabTitle } = require('./tab-utils');
+const { isAppUrl, parseTabTitle } = require('./tab-utils');
 const windowState = require('./window-state');
 
 class WindowManager {
@@ -179,7 +179,7 @@ class WindowManager {
     
     // Create the first tab with the application
     const firstTab = this.createTab(win.id, url || `http://127.0.0.1:${this.port}`);
-    this.switchToTab(win.id, firstTab.id);
+    if (firstTab) this.switchToTab(win.id, firstTab.id);
     
     return win;
   }
@@ -187,7 +187,10 @@ class WindowManager {
   createTab(windowId, url) {
     const windowData = this.windows.get(windowId);
     if (!windowData) return null;
-    
+
+    const errorPage = typeof url === 'string' && url.startsWith('file://error.html?');
+    if (!errorPage && !isAppUrl(url, this.port)) return null;
+
     const { window: win, tabs } = windowData;
     const tabId = Date.now().toString();
     const tabView = new WebContentsView({
@@ -273,8 +276,8 @@ class WindowManager {
     });
     
     // Load the URL
-    if (url.startsWith('file://')) {
-      tabView.webContents.loadFile(url.replace('file://', ''));
+    if (errorPage) {
+      tabView.webContents.loadFile(path.join(__dirname, 'error.html'), { search: new URL(url).search });
     } else {
       tabView.webContents.loadURL(url);
     }
@@ -344,7 +347,7 @@ class WindowManager {
     
     // Store the URL for reopening
     const url = tab.webContents.getURL();
-    if (url && !url.startsWith('data:')) {
+    if (isAppUrl(url, this.port)) {
       recentlyClosedTabs.unshift(url);
       if (recentlyClosedTabs.length > 10) {
         recentlyClosedTabs.pop();
@@ -512,7 +515,7 @@ class WindowManager {
     
     const url = windowData.recentlyClosedTabs.shift();
     const newTab = this.createTab(windowId, url);
-    this.switchToTab(windowId, newTab.id);
+    if (newTab) this.switchToTab(windowId, newTab.id);
   }
 
   duplicateTab(windowId, tabId) {

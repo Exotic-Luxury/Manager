@@ -189,11 +189,11 @@ namespace ManagerServer.HttpHandlers.Api2
                                 }
                             }                            
                         }
-                        catch (Exception ex)
+                        catch (Exception)
                         {
                             Response.StatusCode = 500;
                             var error = new JObject();
-                            error["error"] = ex.ToString();
+                            error["error"] = "Internal server error.";
                             Write(error.ToString());
                             return;
                         }
@@ -312,11 +312,11 @@ namespace ManagerServer.HttpHandlers.Api2
                                             }
                                         }                                        
                                     }
-                                    catch (Exception ex)
+                                    catch (Exception)
                                     {
                                         Response.StatusCode = 500;
                                         var error = new JObject();
-                                        error["error"] = ex.ToString();
+                                        error["error"] = "Internal server error.";
                                         Write(error.ToString());
                                         return;
                                     }

@@ -10,9 +10,15 @@
     "download-server": "node download-server.js",
     "dist": "electron-builder"
   },
+  "overrides": {
+    "app-builder-lib": { "minimatch": "11.0.31" },
+    "@electron/universal": "3.0.6",
+    "semver@^7": "7.8.6",
+    "tar": "8.2.3"
+  },
   "devDependencies": {
-    "electron": "latest",
-    "electron-builder": "^26.15.6"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "io.manager",

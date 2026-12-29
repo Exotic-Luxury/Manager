@@ -5,6 +5,8 @@ const WindowManager = require('./window-manager');
 const { createApplicationMenu, createContextMenu, updateNavigationMenu } = require('./menu-builder');
 const { findPortWithPreference, startBackend, waitForPort } = require('./backend-manager');
 const PrintPreview = require('./print-preview');
+const { isAppUrl } = require('./tab-utils');
+const { openInBrowser } = require('./window-utils');
 
 // Global variables
 let backend, port = 0;
@@ -214,18 +216,13 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('open-link-in-new-window', (event, url) => {
       const windowId = windowManager.getWindowIdFromEvent(event);
       
-      if (windowId) {
-        // Create new tab in the same window (background tab)
-        windowManager.createTab(windowId, url);
-        windowManager.updateTabBar(windowId);
-      } else {
-        // Create a new window if we can't find the source
-        const winState = state.load();
-        windowManager.createWindow({
-          url,
-          state: winState
-        });
+      if (!windowId || !isAppUrl(event.senderFrame?.url, port)) return;
+      if (!isAppUrl(url, port)) {
+        openInBrowser(url);
+        return;
       }
+      windowManager.createTab(windowId, url);
+      windowManager.updateTabBar(windowId);
     });
 
     // Set up IPC handler for printToPDF

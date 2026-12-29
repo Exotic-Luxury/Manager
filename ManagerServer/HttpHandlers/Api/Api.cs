@@ -451,11 +451,11 @@ namespace ManagerServer.HttpHandlers.Api
                 Response.Headers["Location"] = "/api/" + parts[0] + "/" + value.Key.ToString() + ".json";
                 await Response.WriteAsync(Serialize(new Result() { Success = true, Key = value.Key.ToString() }));
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 Response.StatusCode = 400;
                 Response.ContentType = "application/json";
-                await Response.WriteAsync(Serialize(new Result() { Success = false, Error = ex.Message }));
+                await Response.WriteAsync(Serialize(new Result() { Success = false, Error = "Invalid request." }));
             }
         }
 
@@ -491,11 +491,11 @@ namespace ManagerServer.HttpHandlers.Api
                 Response.ContentType = "application/json";
                 await Response.WriteAsync(Serialize(new Result() { Success = true }));
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 Response.StatusCode = 400;
                 Response.ContentType = "application/json";
-                await Response.WriteAsync(Serialize(new Result() { Success = false, Error = ex.Message }));
+                await Response.WriteAsync(Serialize(new Result() { Success = false, Error = "Invalid request." }));
             }
         }
 
@@ -529,11 +529,11 @@ namespace ManagerServer.HttpHandlers.Api
                 Response.ContentType = "application/json";
                 await Response.WriteAsync(Serialize(new Result() { Success = true }));
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 Response.StatusCode = 400;
                 Response.ContentType = "application/json";
-                await Response.WriteAsync(Serialize(new Result() { Success = false, Error = ex.Message }));
+                await Response.WriteAsync(Serialize(new Result() { Success = false, Error = "Invalid request." }));
             }
         }
 
@@ -555,11 +555,11 @@ namespace ManagerServer.HttpHandlers.Api
                 Response.ContentType = "application/json";
                 return Response.WriteAsync(Serialize(new Result() { Success = true }));
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 Response.StatusCode = 400;
                 Response.ContentType = "application/json";
-                return Response.WriteAsync(Serialize(new Result() { Success = false, Error = ex.Message }));
+                return Response.WriteAsync(Serialize(new Result() { Success = false, Error = "Invalid request." }));
             }
         }
 

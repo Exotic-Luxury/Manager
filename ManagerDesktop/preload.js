@@ -174,7 +174,6 @@ window.addEventListener('DOMContentLoaded', () => {
             if (link && link.href) {
               event.preventDefault();
               event.stopPropagation();
-              console.log('Middle click detected, opening in new tab:', link.href);
               if (window.electronAPI && window.electronAPI.openLinkInNewWindow) {
                 window.electronAPI.openLinkInNewWindow(link.href);
               } else {

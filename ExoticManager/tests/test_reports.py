@@ -165,6 +165,15 @@ def test_historical_advance_aging_and_filters(trade):
     assert numeric(report(f, "portfolio", side="receivable", date_to="2027-01-10"), "advances_base") == 30
 
 
+def test_csv_escapes_control_and_formula_prefixes():
+    from apps.reports.api import csv_cell
+
+    for value in ("\tname", "\nname", "\rname", "  =name", "＠name", "＋name", "－name", "＝name"):
+        assert csv_cell(value) == "'" + value
+    assert csv_cell("-12.50") == "-12.50"
+    assert csv_cell("A-01") == "A-01"
+
+
 def test_division_and_report_permissions_exports_presets(finance):
     f = finance
     division = f["request"]("divisions", {"code": "D1", "name": "División"})

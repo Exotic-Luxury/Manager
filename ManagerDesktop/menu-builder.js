@@ -2,7 +2,8 @@
 const { Menu, dialog, app, shell, BrowserWindow } = require('electron');
 const { loadConfig, saveConfig } = require('./config-manager');
 const state = require('./window-state');
-const { configureExternalLinkHandling, createWindow } = require('./window-utils');
+const { configureExternalLinkHandling, createWindow, openInBrowser } = require('./window-utils');
+const { isAppUrl, webUrl } = require('./tab-utils');
 const PrintPreview = require('./print-preview');
 const fs = require('fs');
 const path = require('path');
@@ -529,7 +530,13 @@ function createContextMenu(params, port, webContents) {
   const template = [];
   
   // If right-clicked on a link, add both "Open in New Tab" and "Open in New Window" options FIRST
-  if (params && params.linkURL) {
+  if (params && webUrl(params.linkURL) && !isAppUrl(params.linkURL, port)) {
+    template.push({
+      label: 'Open Link in Browser',
+      click: () => openInBrowser(params.linkURL)
+    });
+  }
+  if (params && isAppUrl(params.linkURL, port)) {
     // Open in New Tab option - FIRST ITEM
     template.push({
       label: 'Open Link in New Tab',

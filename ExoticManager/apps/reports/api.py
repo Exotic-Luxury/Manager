@@ -139,7 +139,10 @@ def verify_preset(report: str, data: Any, business: Business) -> None:
 def csv_cell(value: Any) -> Any:
     if (
         isinstance(value, str)
-        and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r"))
+        and (
+            value.startswith(("\t", "\r", "\n"))
+            or value.lstrip().startswith(("=", "+", "-", "@", "＝", "＋", "－", "＠"))
+        )
         and not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", value)
     ):
         return "'" + value

@@ -26,17 +26,19 @@ function parseTabTitle(title) {
   };
 }
 
-/**
- * Checks if a URL is external (not localhost or file://)
- * @param {string} url - The URL to check
- * @param {number} port - The localhost port number
- * @returns {boolean} True if the URL is external
- */
-function isExternalUrl(url, port) {
-  return !url.startsWith(`http://127.0.0.1:${port}`) && !url.startsWith('file://');
+function webUrl(value) {
+  if (typeof value !== 'string') return null;
+  const url = URL.parse(value);
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+  return url;
+}
+
+function isAppUrl(value, port) {
+  return webUrl(value)?.origin === new URL(`http://127.0.0.1:${port}`).origin;
 }
 
 module.exports = {
   parseTabTitle,
-  isExternalUrl
+  isAppUrl,
+  webUrl
 };

@@ -31,7 +31,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       }
     } catch (e) {
       // Invalid URL, don't open
-      console.error('Invalid URL:', url);
+      console.error('Invalid URL');
     }
   }
 });

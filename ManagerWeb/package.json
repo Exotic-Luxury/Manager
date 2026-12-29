@@ -26,6 +26,15 @@
     "tailwindcss": "4.3.5",
     "vue": "3.5.48"
   },
+  "overrides": {
+    "readdir-glob": {
+      "minimatch": "11.0.31"
+    },
+    "@mapbox/node-pre-gyp": {
+      "tar": "8.2.3"
+    },
+    "node-forge": "1.6.0"
+  },
   "devDependencies": {
     "http-proxy-middleware": "4.2.2",
     "openapi-typescript": "7.13.0",
