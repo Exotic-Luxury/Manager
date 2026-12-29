@@ -54,12 +54,12 @@ jobs:
       - run: uv run mypy apps config manage.py
       - run: uv run python manage.py check
       - run: uv run python manage.py makemigrations --check --dry-run
-      - run: uv run pytest -q
       - run: npm --prefix frontend ci
       - run: mkdir -p var && uv run python manage.py spectacular --file var/openapi.yaml --validate --fail-on-warn
       - run: npm --prefix frontend run api:types
       - run: git diff --exit-code -- frontend/src/shared/generated.ts
       - run: npm --prefix frontend run build
+      - run: uv run pytest -q
       - run: uv run python manage.py migrate --noinput && uv run python manage.py collectstatic --noinput
       - name: Install Chromium
         if: matrix.python == '3.13'
